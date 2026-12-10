@@ -31,7 +31,7 @@ def _deployment(tmp_path, name="dep.yaml", recipe=None, **extra):
     """Write a deployment file whose five locations are real folders under tmp_path."""
     root = tmp_path / name.replace(".yaml", "_data")
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     body = {"deployment_type": "filesystem", "locations": locations}
@@ -135,7 +135,6 @@ def test_keyword_beats_the_variable(tmp_path, monkeypatch):
 def test_missing_location_folder_stops_the_app(tmp_path, monkeypatch):
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
     (root / "gallery").rmdir()
-    (root / "raw_data").rmdir()
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     with pytest.raises(SystemExit):
         Bootloader()
@@ -266,7 +265,7 @@ def test_an_unset_variable_in_a_path_stops_the_app(tmp_path, monkeypatch, capsys
 
 def test_branding_comes_from_the_deployment(tmp_path, monkeypatch):
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa",
-                                      "branding": {"theme_css": "assets/demo/web_demo.css",
+                                      "branding": {"theme_css": "testing/branding/web_demo.css",
                                                    "banner": {"ui_label": "Hello"}}})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
@@ -379,12 +378,15 @@ def test_old_deployment_switch_stops_the_app(tmp_path, monkeypatch, capsys, old)
     assert old in capsys.readouterr().err
 
 
-def test_unknown_data_lookup_stops_the_app(tmp_path, monkeypatch, capsys):
-    dep, _ = _deployment(tmp_path, **{"default_app_features": "qa", "data_lookup": "everywhere"})
+@pytest.mark.parametrize("value", ["by_dataset_id", "data_analysis_recipe_paths", "everywhere"])
+def test_a_deployment_that_still_writes_data_lookup_stops_the_app_and_is_told_to_delete_it(tmp_path, monkeypatch, capsys, value):
+    """W5 (D-0968): neither the table id nor a recipe's path finds a data file any more; the key is refused with what replaces it."""
+    dep, _ = _deployment(tmp_path, **{"default_app_features": "qa", "data_lookup": value})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     with pytest.raises(SystemExit):
         Bootloader()
-    assert "data_lookup" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "data_lookup" in err and "was removed" in err and "pipeline_data" in err and "Delete the key 'data_lookup'" in err
 
 
 def test_operator_lock_overrides_an_app_features_flag(tmp_path, monkeypatch):
@@ -396,10 +398,10 @@ def test_operator_lock_overrides_an_app_features_flag(tmp_path, monkeypatch):
     assert b.is_enabled("export_enabled") is True  # other flags untouched
 
 
-def test_data_lookup_defaults_to_data_analysis_recipe_paths(tmp_path, monkeypatch):
+def test_a_deployment_without_data_lookup_starts_and_has_no_such_setting(tmp_path, monkeypatch):
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa"})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
-    assert Bootloader().data_lookup == "data_analysis_recipe_paths"
+    assert not hasattr(Bootloader(), "data_lookup")
 
 
 def test_the_start_builds_the_app_folder_and_a_second_start_changes_nothing(tmp_path, monkeypatch):

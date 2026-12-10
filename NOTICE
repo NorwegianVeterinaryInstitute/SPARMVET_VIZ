@@ -1,0 +1,12 @@
+SPARMVET_VIZ
+Copyright 2026 Norwegian Veterinary Institute
+
+This product is licensed under the Apache License, Version 2.0 (see the file LICENSE).
+That licence covers the work of the Norwegian Veterinary Institute in this repository only.
+
+Third-party components that are included in a release (the zip files and the container image),
+with their licences, notices and the places to get their source code, are listed in
+THIRD_PARTY_LICENSES/README.md. The licences of those components are not changed by this file.
+
+Example data that the project did not make is credited, with its source and licence, in
+DATA_SOURCES.md. That data keeps its own licence; it is not covered by the Apache License.

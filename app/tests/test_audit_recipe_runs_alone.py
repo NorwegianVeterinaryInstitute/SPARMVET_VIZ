@@ -1,15 +1,17 @@
-"""The audit recipe of an export made in Audit mode runs on its own (D-0622, D-0535): `audit_places.audit_recipe_of`, written by the export as `audit_recipe/<id>_audited.yaml`.
+"""The audit recipe of an export made in Audit mode runs on its own (D-0622, D-0535): `audit_places.audit_recipe_of`, written by the export as `audit_recipe/<id>_audit.yaml` (D-0977: a copy of the session's flat recipe plus the steps).
 
 Proved on the demo `1_test_data_ST22_dummy` and its real data, with audit steps at tier 1 and tier 2 of ResFinder and at tier 3 of `amr_heatmap` together:
 - the recipe, written to a folder of its own and run by a FRESH orchestrator with no session and no audit machinery, gives EVERY table at tier 1 and tier 2 and EVERY plot table the
   same rows and columns as the audit copy HOME shows (a table no step changes is the original's), and the audited tables really differ from the originals;
 - it passes the recipe check and the data check (the load gate's two checks) with no problem;
-- its `id` equals its file name and differs from the original's (`<original id>_audited`); its `info` says in plain words that it is the audit recipe of the original, with the date;
+- its `id` equals its file name and differs from the original's (`<original id>_audit`, D-0977); its `info` says in plain words that it is the audit recipe of the original, with the date;
 - each audit step is visible in the recipe at its place (the end of the tier it was written at) with its reason, its id and its day in the step's own comment; the original's own steps come first;
 - the recipe it was made from is not changed; with no step it is the original (with the id and the info only).
 
 Mutation index (each seen failing): MUTATION R1 `audit_recipe_of` bakes no step (the audited tables are the originals); MUTATION R2 the step carries no comment (the reason is missing);
-MUTATION R3 the id stays the original's (the id differs from the file name and from `<id>_audited`).
+MUTATION R3 the id stays the original's (the id differs from the file name and from `<id>_audit`); MUTATION R4 `bake_place_steps` takes a deep copy of the loaded recipe instead of the one writer
+(`flat_recipe_of`: the loader's `plots` mirror is kept) -> test_the_audit_recipe_is_the_sessions_flat_copy_plus_the_steps. That the export reads the session's copy and never the
+template is checked by `test_recipe_file_authority.py::test_only_the_opener_reads_the_template_on_disk` (a mutation that makes the export read the template fails it).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_recipe_runs_alone.py -q
 """
@@ -18,6 +20,7 @@ import copy
 import polars as pl
 import pytest
 import yaml
+from pathlib import Path
 
 from app.modules.audit_places import audit_recipe_of
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, tier2_steps
@@ -25,7 +28,7 @@ from app.modules.data_analysis_recipe_validator import validate_data_analysis_re
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_audit_view import RECIPE_ID, ROOT, World
 
-RAW = ROOT / "assets" / "test_data"
+RAW = ROOT / "testing" / "data"
 
 
 @pytest.fixture(scope="module")
@@ -76,6 +79,12 @@ def home_audited(world, nodes):
     return originals, shown
 
 
+def _list_the_demo_data(folder: Path, recipe_id: str) -> None:
+    """W5 (D-0967): the audit recipe names no data file; to run it alone its files are listed next to it (here the demo's example data)."""
+    listing = (Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml").read_text(encoding="utf-8")
+    (folder / f"{recipe_id}.data.yaml").write_text(listing.replace(f"recipe_id: {RECIPE_ID}\n", f"recipe_id: {recipe_id}\n", 1), encoding="utf-8")
+
+
 def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(world, tmp_path):
     nodes = three_tiers(world)
     originals, shown = home_audited(world, nodes)
@@ -83,8 +92,9 @@ def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(wor
     folder.mkdir()
     recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-11-24", world.plans)
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _list_the_demo_data(folder, recipe["id"])
     clear_data_analysis_recipe_cache()
-    alone = tables_and_plots(DataOrchestrator(folder, RAW), recipe["id"], recipe, tmp_path / "alone")
+    alone = tables_and_plots(DataOrchestrator(folder), recipe["id"], recipe, tmp_path / "alone")
     assert alone.keys() == shown.keys() and len(alone) > 40, len(alone)
     for key, frame in shown.items():
         assert alone[key].columns == frame.columns and alone[key].equals(frame), key
@@ -97,9 +107,10 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
     recipe = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-11-24", world.plans)
     path = tmp_path / f"{recipe['id']}.yaml"
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    assert recipe["id"] == f"{RECIPE_ID}_audited" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
+    assert recipe["id"] == f"{RECIPE_ID}_audit" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
     assert validate_data_analysis_recipe(path) == []
-    assert validate_data_analysis_recipe_data(path, RAW) == []
+    _list_the_demo_data(tmp_path, recipe["id"])
+    assert validate_data_analysis_recipe_data(path) == []
     clear_data_analysis_recipe_cache()
 
 
@@ -132,3 +143,30 @@ def test_with_no_audit_step_the_audit_recipe_is_the_original_with_only_the_id_an
     recipe = audit_recipe_of(world.loaded.raw, [], RECIPE_ID, "2026-11-24", world.plans)
     rest = {k: v for k, v in recipe.items() if k not in ("id", "info")}
     assert rest == {k: v for k, v in world.loaded.raw.items() if k not in ("id", "info", "plots")}
+
+
+def test_the_audit_recipe_is_the_sessions_flat_copy_plus_the_steps(world, tmp_path):
+    """D-0977: the audit recipe is a COPY of the session's flat recipe with the audit steps added, written by the one writer of a flat recipe: nothing is resolved again. Built from the
+    recipe the view runs (the run file of the session's copy), the audit recipe holds every key and every step of the flat file in its order, and the only additions are the audit steps
+    (each the last step of its tier, with its comment) and the id and info."""
+    from app.modules.flat_recipe import recipe_text
+    from app.modules.recipe_copy import import_template, run_on, fresh_record
+    from app.modules.cache_keys import load_data_analysis_recipe
+    copy_ = import_template(world.loaded.path)
+    run = run_on(tmp_path / "copies", copy_, fresh_record(copy_, "2026-12-03T10:00:00"))
+    flat = yaml.safe_load(run.path.read_text(encoding="utf-8"))
+    assert "!include" not in run.path.read_text(encoding="utf-8")
+    nodes = three_tiers(world)
+    recipe = audit_recipe_of(load_data_analysis_recipe(run.path).raw, nodes, RECIPE_ID, "2026-12-03", world.plans)
+    assert recipe["id"] == f"{RECIPE_ID}_audit"
+    assert list(recipe) == list(flat), "the keys of the flat copy, in its order"                     # MUTATION R4 fails here
+    def without_audit_steps(obj):
+        if isinstance(obj, dict):
+            return {k: without_audit_steps(v) for k, v in obj.items() if not (k == "comment" and str(v).startswith("Written by the export"))}
+        if isinstance(obj, list):
+            return [without_audit_steps(s) for s in obj if not (isinstance(s, dict) and str(s.get("comment", "")).startswith("Audit step"))]
+        return obj
+    rest = without_audit_steps({k: v for k, v in recipe.items() if k not in ("id", "info")})
+    assert rest == {k: v for k, v in flat.items() if k not in ("id", "info")}
+    assert yaml.safe_load(recipe_text(recipe)) == recipe, "the one writer writes it back unchanged"
+    clear_data_analysis_recipe_cache()

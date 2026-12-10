@@ -53,6 +53,8 @@ import re
 import sys
 from pathlib import Path
 
+from utils.example_data import is_example_data_file
+
 # --- patterns ----------------------------------------------------------------
 
 # Matches:   action: <name>   (possibly leading whitespace)
@@ -75,7 +77,7 @@ def _find_yaml_files(roots: list[str]) -> list[Path]:
     for root in roots:
         p = Path(root)
         if p.is_dir():
-            files.extend(p.rglob("*.yaml"))
+            files.extend(q for q in p.rglob("*.yaml") if not is_example_data_file(q))      # `<id>.data.yaml` is no recipe (D-1022)
             files.extend(p.rglob("*.yml"))
         elif p.is_file():
             files.append(p)

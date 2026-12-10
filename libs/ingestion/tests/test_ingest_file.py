@@ -1,11 +1,11 @@
-"""`ingest_file`: the read of one candidate file, the same read as `DataIngestor.ingest`, followed by one full read (the Data Import check, D-0034, DEC24, DEC25, D-0050).
+"""`ingest_file`: the read of one candidate file, the same read as `ingest`, followed by one full read (the Data Import check, D-0034, DEC24, DEC25, D-0050).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/ingestion/tests/test_ingest_file.py -q
 """
 import polars as pl
 import pytest
 
-from ingestion.ingestor import DataIngestor, file_kind, ingest_file
+from ingestion.ingestor import file_kind, ingest, ingest_file
 from utils.errors import IngestionError
 
 SCHEMA = {
@@ -24,7 +24,7 @@ def write(path, text):
 
 def test_it_reads_a_file_exactly_as_the_ingestor_does(tmp_path):
     f = write(tmp_path / "S.tsv", "Sample ID\tscore\textra\ns1\t5\tx\ns2\t7\ty\n")
-    expected, _ = DataIngestor(str(tmp_path)).ingest("S", {**SCHEMA, "source": {"type": "local_tsv", "path": str(f)}})
+    expected = ingest(f, "S", SCHEMA)
     got = ingest_file(f, "S", SCHEMA)
     assert got.collect().equals(expected.collect()) and got.collect_schema().names() == ["sample_id", "score"]
 
@@ -91,7 +91,7 @@ def test_the_whole_file_is_read_so_damage_outside_the_header_and_the_typed_colum
 def test_the_engines_own_ingest_is_unchanged_it_stays_lazy_and_fails_only_when_the_table_is_collected(tmp_path):
     f = tmp_path / "x.tsv"
     f.write_bytes(b"id\tv\na\tb\nc\td\textra\n")
-    lf, _ = DataIngestor(str(tmp_path)).ingest("D", {**TEXT_SCHEMA, "source": {"type": "local_tsv", "path": str(f)}})
+    lf = ingest(f, "D", TEXT_SCHEMA)
     with pytest.raises(Exception, match="more fields"):
         lf.collect()
 

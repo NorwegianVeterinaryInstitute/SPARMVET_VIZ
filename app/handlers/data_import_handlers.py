@@ -26,8 +26,8 @@ switch).
 from __future__ import annotations
 
 # @deps
-# provides: function:define_data_import_server, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui
-# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the app's store, S5), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("data_hashed")), shiny
+# provides: function:define_data_import_server, function:kept_file_words, function:import_error_block, output:data_import_ui, output:data_import_assignment_ui, output:data_import_result_ui
+# consumes: app/modules/orchestrator.py (session_files: the copies this view reads), app/modules/data_import_check.py (the check, and the copy kept in the view's intake folder, W4a), app/modules/data_import_session.py (S8: what an Apply of other main data does to the session, told before Apply), app/modules/session_manager.py (files_now), app/src/bootloader.py (get_app_folder("tables")), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-052
 # @end_deps
@@ -36,10 +36,12 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
 from app.modules.data_import_check import Candidate, apply_import, check_candidates, refresh_replaced
 from app.src.bootloader import bootloader
+from utils.id_completion import METADATA_ID
 
 
 
@@ -55,12 +57,23 @@ def import_error_block(error: str):
         parts.append(ui.div(hint, class_="spv-import-error-hint"))
     return ui.div(*parts, class_="spv-import-error", role="alert")
 
+def kept_file_words(kept) -> str:
+    """The line of the Data Import file list for a table read from a copy the app keeps (PROVISIONAL words): an upload says "your upload", the example data of a template
+    (W4b, D-0967) says it is the template's example data and not the user's own file."""
+    if getattr(kept, "origin", "uploaded") == "example":
+        return f"example data of the template '{kept.original_name}', kept by the app (not your own file)"
+    return f"your upload '{kept.original_name}', kept by the app"
+
+
 def define_data_import_server(input, output, session, *,
                               orchestrator, active_cfg, safe_input,
                               data_refresh_trigger=None,
                               notification_log=None,
                               home_state=None,
-                              session_manager=None):
+                              session_manager=None,
+                              update_report=None,
+                              recipe_run_version=None,
+                              areas_epoch=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -75,12 +88,61 @@ def define_data_import_server(input, output, session, *,
         signature for the callers.
     session_manager : SessionManager | None
         S8: read only, to tell the user, before Apply, what an upload of other main data does to the session (its registers are looked up, never written here).
+    update_report : reactive.Value[dict | None] | None
+        S7: the result of the last metadata update (D-0987): this panel writes the check of the file (the file, the warning that it is not complete); HOME's effect of the update
+        (`metadata_update_handlers`) adds the steps applied again, re-measured or set aside; `data_import_result_ui` shows both.
     """
     from app.modules.notification_utils import make_notifier
-    _notify = make_notifier(notification_log)
+    _notify = make_notifier(notification_log, "data_import")
 
     # Pending upload state: list of {name, tmp_path, ds_id, error}
     _import_pending: reactive.Value[list] = reactive.Value([])
+
+    @output
+    @render.ui
+    def data_import_files_ui():
+        """The file each table is read from now. Redrawn when the data or the session changes: before, it was drawn once per recipe and still named the
+        example data after an upload that started a new session."""
+        active_cfg()
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()
+        if home_state is not None:
+            home_state.get()
+        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        try:
+            source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+        except Exception:
+            source_files = {}
+
+        kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+        if source_files:
+            # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the copy in the session's folder is not the user's file)
+            file_rows = [
+                ui.div(
+                    ui.tags.small(
+                        f"{ds_id}: ",
+                        class_="text-muted fw-semibold spv-text-meta",
+                    ),
+                    (ui.tags.span(kept_file_words(kept[ds_id]), class_="spv-text-meta spv-word-break")
+                     if ds_id in kept else
+                     ui.tags.code(
+                        str(path),
+                        class_="spv-text-meta spv-word-break",
+                    )),
+                    class_="mb-1",
+                )
+                for ds_id, path in sorted(source_files.items())
+            ]
+            files_block = ui.div(
+                *file_rows,
+                class_="px-2 spv-scroll-sm",
+            )
+        else:
+            files_block = ui.tags.small(
+                "No source files resolved for this data analysis recipe.",
+                class_="text-muted px-2 d-block spv-text-meta",
+            )
+        return files_block
 
     # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
 
@@ -90,56 +152,8 @@ def define_data_import_server(input, output, session, *,
         cfg = active_cfg()  # subscribe to data analysis recipe switches
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         testing_mode = bootloader.get_testing_mode()
-        by_dataset_id = bootloader.data_lookup == "by_dataset_id"
-
-        # ── Source-file listing ─────────────────────────────────────────────
-        if by_dataset_id:
-            raw_data_dir = bootloader.get_location("raw_data")
-            files_block = ui.div(
-                ui.tags.small(
-                    "Data location (provided by deployment):",
-                    class_="text-muted fw-semibold d-block mb-1 spv-text-meta",
-                ),
-                ui.tags.code(
-                    str(raw_data_dir),
-                    class_="spv-text-meta spv-word-break",
-                ),
-                class_="px-2",
-            )
-        else:
-            try:
-                source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
-            except Exception:
-                source_files = {}
-
-            kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
-            if source_files:
-                # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the place in the store is not the user's file)
-                file_rows = [
-                    ui.div(
-                        ui.tags.small(
-                            f"{ds_id}: ",
-                            class_="text-muted fw-semibold spv-text-meta",
-                        ),
-                        (ui.tags.span(f"your upload '{kept[ds_id].original_name}', kept by the app", class_="spv-text-meta spv-word-break")
-                         if ds_id in kept else
-                         ui.tags.code(
-                            str(path),
-                            class_="spv-text-meta spv-word-break",
-                        )),
-                        class_="mb-1",
-                    )
-                    for ds_id, path in sorted(source_files.items())
-                ]
-                files_block = ui.div(
-                    *file_rows,
-                    class_="px-2 spv-scroll-sm",
-                )
-            else:
-                files_block = ui.tags.small(
-                    "No source files resolved for this data analysis recipe.",
-                    class_="text-muted px-2 d-block spv-text-meta",
-                )
+        # The file list is an output of its own (it mounts no control, R4): it follows the session the view is on and the data it reads now
+        files_block = ui.output_ui("data_import_files_ui")
 
         if not testing_mode:
             return ui.div(
@@ -184,6 +198,8 @@ def define_data_import_server(input, output, session, *,
                     ),
                     # Assignment table + Apply rendered separately (stable DOM node)
                     ui.output_ui("data_import_assignment_ui"),
+                    # S7: the result of the last metadata update (its own output: it mounts no control, R4)
+                    ui.output_ui("data_import_result_ui"),
                     class_="mb-2 px-2",
                 )
             )
@@ -208,17 +224,17 @@ def define_data_import_server(input, output, session, *,
         if not pending:
             return ui.div()
 
-        cfg = active_cfg()
-        raw = cfg.raw_config
+        active_cfg()  # subscribe to recipe switches
+        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        # The tables come from the recipe the view runs (its schemas), not from active_cfg(): active_cfg() is an empty stand-in while a
+        # table has no file yet, which is exactly when the user needs to say which file is which table.
+        schemas = orchestrator.dataset_schemas(recipe_id) if recipe_id else {}
         # IMPORT-UI-1: limit choices to metadata schema only when full ingestion disabled
         if bootloader.is_enabled("data_ingestion_enabled"):
-            ds_ids = list(raw.get("data_schemas", {}).keys())
-            if "metadata_schema" in raw:
-                ds_ids = ["metadata_schema"] + ds_ids
-            ds_ids = sorted(set(ds_ids))
+            ds_ids = sorted(schemas)
         else:
             # Only metadata schema is replaceable via metadata_ingestion_enabled alone
-            ds_ids = ["metadata_schema"] if "metadata_schema" in raw else []
+            ds_ids = ["metadata_schema"] if "metadata_schema" in schemas else []
         ds_choices = {d: d for d in ds_ids}
 
         rows = []
@@ -252,6 +268,60 @@ def define_data_import_server(input, output, session, *,
             ),
             class_="spv-text-sm",
         )
+
+    # ── S7: the result of the last metadata update (D-0987) ─────────────────
+
+    @output
+    @render.ui
+    def data_import_result_ui():
+        """The result of the last metadata update of this view: the file and its warnings (this panel's check), then the audit steps applied again, re-measured or set aside (HOME's
+        effect of the update). Reads the report and the state; mounts no input (R4). PROVISIONAL words."""
+        report = update_report.get() if update_report is not None else None
+        if not report:
+            return ui.div()
+        # the result belongs to the recipe it was made for: another recipe open in this view shows none (its own session has its own updates)
+        if report.get("recipe") and report["recipe"] != recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+            return ui.div()
+        # ... and to the session it was made in (a report made before its session had a name is read as the current one's)
+        here = (home_state.get().get("session_id") or "") if home_state is not None else ""
+        if report.get("session_id") and here and report["session_id"] != here:
+            return ui.div()
+        title = f"Last metadata update: '{report['file']}'" if report.get("file") else "Last metadata change of this session"
+        if report.get("version"):
+            title += f" (metadata {report['version']})"
+        lines = [ui.div(title, class_="spv-metadata-result-title")]
+        lines.extend(ui.div("⚠️ " + w, class_="spv-audit-partial") for w in report.get("warnings") or [])
+        steps = report.get("step_lines")
+        if steps is None:
+            committed = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
+            steps = ["No audit step to apply again in this session."] if not committed else ["The audit steps are being applied again on this metadata..."]
+        for line in steps:
+            lines.append(ui.div(line, class_="spv-audit-set-aside" if line.startswith("SET ASIDE") else ""))
+        return ui.div(*lines, class_="spv-metadata-result", role="status", id="data_import_result")
+
+    # ── Result lines of the panel (`app/modules/result_lines.py`) ────────────
+    # The result of a metadata update belongs to the recipe, the mode and the session it was made in; a change of those takes it away. The files waiting for their table belong to
+    # the recipe they were chosen for: another recipe takes them (and their reasons) away.
+
+    @reactive.Effect
+    def _forget_the_result_of_the_update():
+        if areas_epoch is not None:
+            areas_epoch.get()
+        if update_report is not None:
+            with reactive.isolate():
+                if update_report.get() is not None:
+                    update_report.set(None)
+
+    _pending_recipe: dict = {"id": None}
+
+    @reactive.Effect
+    def _forget_the_waiting_files_at_a_recipe_change():
+        rid = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        before, _pending_recipe["id"] = _pending_recipe["id"], rid
+        if before is not None and before != rid:
+            with reactive.isolate():
+                if _import_pending.get():
+                    _import_pending.set([])
 
     # ── Reactive: capture uploaded files ────────────────────────────────────
 
@@ -293,7 +363,12 @@ def define_data_import_server(input, output, session, *,
             hashes = dis.hashes_of_uploads(verdicts)
         except Exception:      # noqa: BLE001 - a kept copy that is gone, a file that cannot be read: told in the dialog, never guessed
             now, hashes = None, {}
-        return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id,
+        try:
+            run = orchestrator.recipe_run(recipe_id)      # D-1062: the session reopened is the one of the template content this view runs (no run: not asked)
+            content = run.content_sha256 if run is not None else None
+        except Exception:      # noqa: BLE001 - no usable copy: no session is named as reopened
+            content = ""
+        return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id, content_sha256=content,
                                  sessions_root=(session_manager.root if session_manager is not None else None), earlier_label=label)
 
     def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
@@ -310,14 +385,18 @@ def define_data_import_server(input, output, session, *,
             ),
         ))
 
+    @_notify.as_one_result
     def _finish(pending: list, candidates: list, verdicts: list | None) -> None:
         """Keep the files and make the view read them (the old Apply after the check); a refusal or a copy that cannot be made leaves everything as it was."""
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         anchor_dir = bootloader.get_app_folder("tables")
 
         # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
-        # S5: an accepted file is COPIED into the app's store and this view reads it from there; the recipe's own file is never written (D-0720).
-        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, bootloader.get_app_folder("data_hashed"), verdicts)
+        # W4a (D-1034): an accepted file is COPIED into the view's intake folder and this view reads it from there; HOME's sync copies it into the session's own folder. The recipe's
+        # own file is never written (D-0720).
+        # read BEFORE the copies are made: only a recipe that was waiting for its files is opened again after the upload (a metadata update of an open recipe is not a new run)
+        was_waiting = not view_data_status(bootloader, orchestrator, data_analysis_recipe_id).usable
+        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, orchestrator.intake_dir, verdicts)
         verdicts = outcome.verdicts
         updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
 
@@ -339,15 +418,28 @@ def define_data_import_server(input, output, session, *,
         # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
         if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        if recipe_run_version is not None and was_waiting:
+            # A recipe that waited for its files ("Replace it", then an upload) has its data now: HOME reads the session's copy and opens it again, as after "Continue" (W4b)
+            recipe_run_version.set(recipe_run_version.get() + 1)
 
         _import_pending.set([])
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
+        warnings = [w for v in verdicts for w in v.warnings]
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
-            "This data is a session of its own (Session Management panel).",
-            type="success", duration=10,
+            "This data is a session of its own (Session Management panel)." + ("".join(" ⚠️ " + w for w in warnings)),
+            type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
+        # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
+        meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)
+        _read_now = ((home_state.get().get("data_files") or {}).get(METADATA_ID) or {}).get("sha256") if home_state is not None else None
+        if meta is not None and _read_now and meta[1].sha256 == _read_now:
+            # D-1017: an upload of the bytes the session reads now changes nothing: said, never silent (PROVISIONAL words)
+            _notify(f"'{meta[0].name}' has the same bytes as the metadata this session reads now: nothing changes (no new version, no table built again).", type="message", duration=10)
+        if update_report is not None and meta is not None:
+            update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
+                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})
 
     @reactive.Effect
     @reactive.event(input.data_import_apply)

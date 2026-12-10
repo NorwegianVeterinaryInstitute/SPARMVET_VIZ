@@ -95,7 +95,7 @@ def test_no_shipped_recipe_includes_another_file():
     """The key reads the recipe file and the data file only; an include would be missed."""
     for name in NAMES:
         assert "!include" not in (SHIPPED / name / "data_analysis_recipe.yaml").read_text(encoding="utf-8"), name
-        assert f"./assets/gallery_data/{name}/example_data.tsv" in (SHIPPED / name / "data_analysis_recipe.yaml").read_text(encoding="utf-8"), name
+        assert "path:" not in (SHIPPED / name / "data_analysis_recipe.yaml").read_text(encoding="utf-8"), name      # W5: the data is the bundle's example_data.tsv, named nowhere
 
 
 def test_the_notice_names_a_stale_example_and_keeps_it_listed():

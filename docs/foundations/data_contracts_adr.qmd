@@ -49,8 +49,7 @@ data_schemas:
     ui_label: "ResFinder results"
     description: "One row per gene hit."
     source:
-      type: local_tsv
-      path: assets/test_data/resfinder_results.tsv
+      type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
     null_values: []
     strip: true
 
@@ -180,7 +179,7 @@ Key points:
 For large pipelines, fragment the data analysis recipe into separate files:
 
 ```text
-config/data_analysis_recipes/pipelines/
+testing/recipes/
 ├── my_pipeline.yaml              <- master data analysis recipe (headers + !includes)
 └── my_pipeline/                  <- mirror directory for fragments
     ├── input_fields/
@@ -196,8 +195,7 @@ config/data_analysis_recipes/pipelines/
 data_schemas:
   resfinder_results:
     source:
-      type: local_tsv
-      path: assets/test_data/resfinder_results.tsv
+      type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
     input_fields:  !include my_pipeline/input_fields/resfinder_input_fields.yaml
     tier1:         !include my_pipeline/wrangling/resfinder_tier1.yaml
 ```

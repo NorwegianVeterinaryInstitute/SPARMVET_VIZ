@@ -23,13 +23,14 @@ import transformer.actions  # noqa: F401  (loads the registry)
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import checker_catalogs
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import list_data
 from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES = ROOT / "config" / "data_analysis_recipes"
-FRAGMENT = RECIPES / "pipelines" / "1_test_data_ST22_dummy" / "wrangling" / "ResFinder_Abromics_wrangling.yaml"
+RECIPES = ROOT / "testing" / "recipes"
+FRAGMENT = RECIPES / "1_test_data_ST22_dummy" / "wrangling" / "ResFinder_Abromics_wrangling.yaml"
 GOLDEN = ROOT / "app" / "tests" / "golden" / "resfinder_abromics"
-RESFINDER = "./assets/test_data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"
+RESFINDER = "./testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"
 REFERENCE = "./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
 # steps up to and including the one that drops the helper columns: the part that replaces derive_categories
 STEPS_OF_DERIVE_CATEGORIES = 8
@@ -88,12 +89,20 @@ analysis_groups:
 """
     path = folder / "recipe.yaml"
     path.write_text(text, encoding="utf-8")
+    # a recipe names no data file (D-0967): the files go to its example-data file. An example-data path stays inside its base folder (PA02):
+    # the project root, or the test folder when the test wrote its own data there (the reference table is copied next to it).
+    if Path(resfinder).is_absolute():
+        (folder / "reference.tsv").write_bytes((ROOT / REFERENCE).read_bytes())
+        path.write_text(text.replace(REFERENCE, str(folder / "reference.tsv")), encoding="utf-8")
+        list_data(path, base=folder)
+    else:
+        list_data(path, base=ROOT)
     return path
 
 
-def _run(folder: Path) -> pl.DataFrame:
+def _run(folder: Path, base: Path = ROOT) -> pl.DataFrame:
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(folder, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(folder, example_base=base)
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys("recipe")
         table = orchestrator.materialize_tier1("recipe", "classes", folder / "a.parquet", keys=keys).collect()
@@ -117,7 +126,7 @@ def _old(name: str) -> pl.DataFrame:
 
 def test_the_converted_fragment_passes_the_checker(tmp_path):
     path = _recipe(tmp_path, _fragment_steps())
-    errors = check_recipe_file(path, "run", catalogs=checker_catalogs(), base=ROOT).errors
+    errors = check_recipe_file(path, "run", catalogs=checker_catalogs()).errors
     assert [p.text("recipe") for p in errors] == []
 
 
@@ -173,7 +182,7 @@ def test_edge_cases_unmapped_drug_empty_cell_two_drugs_one_class_order_kept(tmp_
     steps = _fragment_steps()
     steps["steps"] = steps["steps"][:STEPS_OF_DERIVE_CATEGORIES]
     _recipe(tmp_path, steps, resfinder=str(data))
-    new = _run(tmp_path)
+    new = _run(tmp_path, base=tmp_path)
     assert [r[1] for r in new.select("sample_id", "AMR_Categories_Summary").rows()] == [e[3] for e in EDGE_CASES]
     assert new["gene"].to_list() == [e[1] for e in EDGE_CASES], "rows keep their order"
 
@@ -183,11 +192,11 @@ def test_edge_cases_unmapped_drug_empty_cell_two_drugs_one_class_order_kept(tmp_
 # Each one is kept on purpose or still to be decided; the reason is the value. A new fragment that nothing includes is
 # not in this list and fails the test below, so a forgotten file is seen when it is made.
 KNOWN_FRAGMENTS_INCLUDED_BY_NOTHING = {
-    "pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_Abromics_wrangling.yaml":
+    "1_test_data_ST22_dummy/wrangling/ResFinder_Abromics_wrangling.yaml":
         "converted to format 1 (RECIPES-SMALL-1, kept by Eve's decision of 2026-11-15); no recipe includes it: the demo recipe joins the reference table in ResFinder_with_metadata with steps of its own (the multi-resistance flag, 2026-11-29)",
-    "pipelines/1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml": "found 2026-11-15, not decided",
-    "pipelines/1_test_data_ST22_dummy/wrangling/Detailed_Summary_assembly_wrangling.yaml": "found 2026-11-15, not decided",
-    "pipelines/stress_test_master/plots/final_plot.yaml": "found 2026-11-15, not decided",
+    "1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml": "found 2026-11-15, not decided",
+    "1_test_data_ST22_dummy/wrangling/Detailed_Summary_assembly_wrangling.yaml": "found 2026-11-15, not decided",
+    "stress_test_master/plots/final_plot.yaml": "found 2026-11-15, not decided",
 }
 
 
@@ -198,7 +207,7 @@ def fragments_included_by_nothing(recipes: Path = RECIPES) -> set[str]:
     for f in files:
         for m in re.finditer(r"!include\s+['\"]?([^'\"\s#]+)", f.read_text(encoding="utf-8")):
             included.add((f.parent / m.group(1)).resolve())
-    recipe_files = {f for f in files if f.parent.parent == recipes and f.parent.name in ("pipelines", "retest", "templates")}
+    recipe_files = {f for f in files if f.parent == recipes or (f.parent.parent == recipes and f.parent.name == "retest")}
     return {str(f.relative_to(recipes)) for f in files if f not in recipe_files and f.resolve() not in included}
 
 
@@ -207,12 +216,12 @@ def test_the_fragments_that_nothing_includes_are_exactly_the_known_ones():
 
 
 def test_the_orphan_finder_can_fail(tmp_path):
-    (tmp_path / "pipelines" / "r").mkdir(parents=True)
-    (tmp_path / "pipelines" / "r.yaml").write_text("a: !include 'r/used.yaml'\n")
-    (tmp_path / "pipelines" / "r" / "used.yaml").write_text("x: 1\n")
+    (tmp_path / "r").mkdir(parents=True)
+    (tmp_path / "r.yaml").write_text("a: !include 'r/used.yaml'\n")
+    (tmp_path / "r" / "used.yaml").write_text("x: 1\n")
     assert fragments_included_by_nothing(tmp_path) == set()
-    (tmp_path / "pipelines" / "r" / "forgotten.yaml").write_text("x: 1\n")
-    assert fragments_included_by_nothing(tmp_path) == {"pipelines/r/forgotten.yaml"}
+    (tmp_path / "r" / "forgotten.yaml").write_text("x: 1\n")
+    assert fragments_included_by_nothing(tmp_path) == {"r/forgotten.yaml"}
 
 
 OLD_OUTPUT_FIELDS_LIST = "Summary_phenotype_length_fragmentation_assembly_output_fields"
@@ -220,7 +229,7 @@ OLD_OUTPUT_FIELDS_LIST = "Summary_phenotype_length_fragmentation_assembly_output
 
 def test_the_old_output_fields_list_is_gone_and_no_recipe_file_names_it():
     """Eve 2026-11-15 (N8): the old output-fields list of the phenotype view is deleted; nothing may include or mention it."""
-    folder = RECIPES / "pipelines" / "1_test_data_ST22_dummy" / "assembly"
+    folder = RECIPES / "1_test_data_ST22_dummy" / "assembly"
     assert not (folder / f"{OLD_OUTPUT_FIELDS_LIST}.yaml").exists()
     named_in = [str(f.relative_to(RECIPES)) for f in RECIPES.rglob("*.yaml") if OLD_OUTPUT_FIELDS_LIST in f.read_text(encoding="utf-8")]
     assert named_in == []

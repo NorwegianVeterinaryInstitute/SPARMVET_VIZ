@@ -59,7 +59,7 @@ Contains `@render.*` and `@reactive.*` decorators only. Each module exposes `def
 | Handler | Concern |
 |---|---|
 | `home_theater.py` | Home mode tabs, sidebar nav, filters, plots, tables. |
-| `audit_stack.py` | Pipeline Audit: T2/T3 nodes, Apply gate, Revert. |
+| `audit_stack.py` | Pipeline Audit: the recipe's steps, the cards of the added audit steps and their bin (removal per place). No Apply and no Revert. The reason gate is at "Confirm and add" (`audit_add.can_add`). |
 | `blueprint_handlers.py` | Blueprint Architect: data analysis recipe import, TubeMap, Lineage Rail. |
 | `gallery_handlers.py` | Gallery: filtering, preview. |
 | `ingestion_handlers.py` | Data analysis recipe file ingestion (`btn_ingest`). |
@@ -90,7 +90,7 @@ The data source and feature set are defined by the **deployment file** (`config/
 1. `SPARMVET_DEPLOYMENT` env var — explicit path; used by Galaxy/IRIDA/Docker launch contexts.
 2. `~/.sparmvet/deployment.yaml` — user-level, for a local machine without the env var.
 3. `/etc/sparmvet/deployment.yaml` — system-level, admin-placed on a server.
-4. `config/deployment/local/local.yaml` — repo dev fallback.
+4. `testing/deployments/local.yaml` — repo dev fallback.
 
 The deployment file names the default data analysis recipe and app features, plus the five `locations` paths (raw data, data analysis recipes, user data, etc.) that `libs/connector/` resolves for the rest of the app. Whether the UI shows an upload control, pre-selects data, or masks developer-only panels is a separate, independent choice driven by the **app features file** (`config/app_features/*.yaml`) the deployment names — see `rules_app_features_flags.md` for the full flag matrix and cascade rules.
 

@@ -27,7 +27,9 @@ def test_the_build_makes_the_folder_its_subfolders_and_the_readme(tmp_path):
     assert root.name == APP_ROOT_NAME == "SPARMVET-VIZ_APP"
     assert all((root / name).is_dir() for name in FOLDERS.values())
     assert "do not edit" in (root / README_NAME).read_text().lower()
-    assert (root / "data_hashed" / README_NAME).is_file() and "do not edit" in (root / "data_hashed" / README_NAME).read_text().lower()   # the data store (S5)
+    assert (root / "sessions" / README_NAME).is_file() and "do not edit" in (root / "sessions" / README_NAME).read_text().lower()   # W4a: a session folder holds its own copies
+    assert not (root / "data_hashed").exists() and not (root / "recipe_copies").exists(), "the shared store and the run folder are gone (D-1034)"
+    assert (root / "session_intake").is_dir()
     assert "" in report.created and README_NAME in report.created and not report.found
 
 
@@ -41,7 +43,7 @@ def test_the_build_twice_leaves_what_existed_untouched(tmp_path):
     before = _tree(user)
     again = build_app_root(user)
     assert _tree(user) == before                     # nothing overwritten, nothing deleted, nothing added
-    assert again.created == [] and len(again.found) == len(FOLDERS) + 3    # root + folders + README + the README of data_hashed
+    assert again.created == [] and len(again.found) == len(FOLDERS) + 3    # root + folders + README + the README of sessions
 
 
 def test_only_what_is_missing_is_created(tmp_path):
@@ -103,8 +105,8 @@ def test_a_deployment_that_lists_cache_is_refused():
 
 
 def test_no_shipped_deployment_lists_cache():
-    root = Path(__file__).resolve().parents[2] / "config" / "deployment"
-    for path in sorted(root.rglob("*.yaml")):
+    repo = Path(__file__).resolve().parents[2]
+    for path in sorted([*(repo / "config" / "deployment").rglob("*.yaml"), *(repo / "testing" / "deployments").rglob("*.yaml")]):
         locations = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("locations") or {}
         assert "cache" not in locations, path
 
@@ -125,14 +127,15 @@ def test_every_writer_writes_under_the_app_root(tmp_path):
     (data / "T.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\n")
     (recipes / "tiny.yaml").write_text(yaml.safe_dump({
         "id": "tiny", "data_engine": "python-polars", "info": {"ui_label": "T"},
-        "data_schemas": {"T": {"source": {"type": "tsv", "path": str(data / "T.tsv")},
+        "data_schemas": {"T": {"source": {"type": "local_tsv"},
                                "input_fields": {"sample_id": {"type": "String"}, "v": {"type": "Int64"}},
                                "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "joins": {"C": {"ingredients": ["T"], "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "target_dataset": "C", "mapping": {"x": "v"},
                                                                    "layers": [{"name": "geom_bar", "params": {}}]}}}}}))
+    (recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T: {path: T.tsv}\n")      # W5: the file is listed, never named by the recipe
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(recipes, data)
+    orch = DataOrchestrator(recipes, example_base=data)
     orch.materialize_tier1("tiny", "C", app_folder(user, "tables") / "C.parquet")
     SessionManager(user)                              # makes and probes its folder
     assert [p.name for p in user.iterdir()] == [APP_ROOT_NAME]

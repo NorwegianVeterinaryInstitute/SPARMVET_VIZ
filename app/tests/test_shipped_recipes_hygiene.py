@@ -9,6 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shipped_recipes_hy
 """
 from pathlib import Path
 
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
@@ -17,8 +18,8 @@ from utils.config_loader import ConfigManager
 from viz_factory.plot_config_resolver import _VALID_PLOT_DEFAULTS_KEYS, unknown_spec_keys
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RECIPE_IDS = sorted(p.stem for p in RECIPES_DIR.glob("*.yaml"))
+RECIPES_DIR = ROOT / "testing" / "recipes"
+RECIPE_IDS = sorted(p.stem for p in RECIPES_DIR.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 # A plot entry holds the content of the plot and the app-side keys (ui_label, ui_title, description, comment, taxonomy,
 # plot_engine, tier3), both lists from the recipe specification. Any other key is dropped by the engine without a message.
 
@@ -52,12 +53,12 @@ def test_plot_specs_have_no_silently_ignored_keys(recipe_id):
     )
 
 
-@pytest.mark.parametrize("recipe_id", RECIPE_IDS)
+@pytest.mark.parametrize("recipe_id", [r for r in RECIPE_IDS if has_example_data(RECIPES_DIR / f"{r}.yaml")])      # no example data, no data to build (D-1022)
 def test_every_data_schema_builds(recipe_id):
     """Execute the tier-1 wrangling of every data schema, not only read its column names."""
     clear_data_analysis_recipe_cache()
     raw = _raw(recipe_id)
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     schemas = []
     for section in ("data_schemas", "additional_datasets_schemas"):
         schemas += list((raw.get(section) or {}).items())
@@ -66,7 +67,7 @@ def test_every_data_schema_builds(recipe_id):
     failures = {}
     for dataset_id, spec in schemas:
         try:
-            orchestrator.prepare_ingredient(dataset_id, spec, recipe=raw).collect()
+            orchestrator.prepare_ingredient(dataset_id, spec, recipe_id=recipe_id, recipe=raw).collect()
         except Exception as exc:  # noqa: BLE001 - report every schema that fails, with its reason
             failures[dataset_id] = f"{type(exc).__name__}: {str(exc)[:120]}"
     assert not failures, f"{recipe_id}: data schemas that cannot be built: {failures}"

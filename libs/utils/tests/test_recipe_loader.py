@@ -16,7 +16,7 @@ data_schemas:
   A:
     ui_label: A
     description: One row per sample.
-    source: {type: local_tsv, path: assets/test_data/a.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     completion: {marker: not_in_original_data, meaning: no result for this entity}

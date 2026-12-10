@@ -26,6 +26,7 @@ import pytest
 
 from app.modules.build_failure import first_failing_step, short_engine_text
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from app.tests.listed_data import list_data
 from app.modules.orchestrator import DataOrchestrator
 from utils.errors import TransformationError
 
@@ -80,8 +81,9 @@ analysis_groups:
           - name: geom_bar
             params: {{}}
 {tier3}""")
+        list_data(self.recipes / "tiny.yaml", base=self.data_dir)      # W5: the file is listed in the example-data file
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(self.recipes, self.data_dir)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data_dir)
 
     def keys(self):
         return self.orch.compute_data_analysis_recipe_keys("tiny")

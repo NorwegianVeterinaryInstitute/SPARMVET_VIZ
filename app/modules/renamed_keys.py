@@ -17,7 +17,7 @@ RENAMED_ENV_VARS = {
 RENAMED_DEPLOYMENT_KEYS = {
     "default_persona": "default_app_features",
     "default_manifest": "default_data_analysis_recipe",
-    "prefer_discovery": "data_lookup (by_dataset_id or data_analysis_recipe_paths)",
+    "prefer_discovery": "pipeline_data (the file a pipeline writes, listing the data file of each table)",
     "data_ingestion_enabled": "app_features_override: {data_ingestion_enabled: ...}",
 }
 
@@ -25,6 +25,9 @@ RENAMED_DEPLOYMENT_KEYS = {
 REMOVED_DEPLOYMENT_KEYS = {
     "deployment_name": "a deployment has no name key; the banner's ui_label is what the user sees. A description of the file may be written "
                        "as a comment at the top of it",
+    # W5 (D-0967, D-0968; PROVISIONAL words): neither a recipe's path nor the table id finds a data file any more
+    "data_lookup": "a recipe names no data file and nothing looks for one by the table id: a pipeline lists its data in the file named by "
+                   "pipeline_data, and a template's example data is in its example-data file (<template id>.data.yaml)",
 }
 
 # keys of the banner block (branding.banner) of a deployment file: old -> new (D-0411)
@@ -43,6 +46,9 @@ RENAMED_LOCATION_KEYS = {
 REMOVED_LOCATION_KEYS = {
     "cache": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
     "curated_data": "the location `cache` is removed: delete this line; the stored tables are kept in the app's own folder under the user's place",
+    # D-1102 (Eve, 2026-12-07): nothing reads it since D-0968 (a recipe names no data file); refused like `cache` was, with what to do now
+    "raw_data": "the location `raw_data` is removed: nothing reads it any more (a recipe names no data file); delete this line. The data of a recipe comes from the files you upload "
+                "in Data Import, from the example-data file of the template (<template id>.data.yaml) or from the file a pipeline writes (pipeline_data)",
 }
 
 # top-level keys of an app features file: old -> new
@@ -102,7 +108,7 @@ def renamed_env_var_errors(environ) -> list[DeploymentError]:
             continue
         if new is None:
             problem = f"The environment variable {old} was removed."
-            fix = (f"Unset {old}. The development fallback is config/deployment/local/local.yaml; "
+            fix = (f"Unset {old}. The development fallback is testing/deployments/local.yaml; "
                    "to use another deployment file set SPARMVET_DEPLOYMENT.")
         else:
             problem = f"The environment variable {old} was renamed to {new}."

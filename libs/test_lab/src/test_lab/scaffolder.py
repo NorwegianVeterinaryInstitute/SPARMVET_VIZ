@@ -18,6 +18,7 @@ import yaml
 
 from utils import action_names
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
+from utils.example_data import EXAMPLE_DATA_SUFFIX, example_data_text
 
 from test_lab.bootstrapper import ENTITY_ID_NAMES, DataAnalysisRecipeBootstrapper, IncludeRef, represent_include
 
@@ -145,6 +146,11 @@ class DataAnalysisRecipeScaffolder:
         )
         master_yaml = yaml.safe_dump(master, sort_keys=False, allow_unicode=True)
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}.yaml", master_yaml)
+        # W5 (D-0967, D-1022): the files the recipe was scaffolded from are its example data, named in `<id>.data.yaml` next to it (the recipe names none)
+        listed = {ds: self._bs.source_path(p) for p, ds in zip(tsv_paths, dataset_ids)}
+        if metadata_path is not None:
+            listed["metadata_schema"] = self._bs.source_path(metadata_path)
+        zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}{EXAMPLE_DATA_SUFFIX}", example_data_text(data_analysis_recipe_id, listed))
 
     def _infer_fields(self, df: pl.DataFrame):
         fields = {}
@@ -194,8 +200,7 @@ class DataAnalysisRecipeScaffolder:
         data_schemas = {}
         for tsv_p, dataset_id in zip(tsv_paths, dataset_ids):
             data_schemas[dataset_id] = self._bs.table_block(
-                data_analysis_recipe_id, dataset_id, self._bs.source_path(tsv_p), dataset_id.replace('_', ' ').capitalize(),
-                entity_id=self._bs.declares_entity_id(tsv_p))
+                data_analysis_recipe_id, dataset_id, dataset_id.replace('_', ' ').capitalize(), entity_id=self._bs.declares_entity_id(tsv_p))
 
         master: Dict[str, Any] = {
             "id": data_analysis_recipe_id,
@@ -213,8 +218,7 @@ class DataAnalysisRecipeScaffolder:
         if metadata_path is not None:
             meta_id = self._bs._sanitize_name(Path(metadata_path).stem)
             master["metadata_schema"] = self._bs.table_block(
-                data_analysis_recipe_id, meta_id, self._bs.source_path(metadata_path), "Metadata",
-                entity_id=self._bs.declares_entity_id(metadata_path), metadata=True)
+                data_analysis_recipe_id, meta_id, "Metadata", entity_id=self._bs.declares_entity_id(metadata_path), metadata=True)
 
         master["joins"] = joins_config
         master["analysis_groups"] = {}

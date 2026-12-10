@@ -15,14 +15,14 @@ from app.modules.data_analysis_recipe_validator import checker_catalogs
 from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES = sorted(p for folder in ("pipelines", "retest", "templates")
-                 for p in (ROOT / "config/data_analysis_recipes" / folder).glob("*.yaml"))
+RECIPES = sorted(p for folder in ("", "retest") for p in (ROOT / "testing/recipes" / folder).glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 CATALOGS = checker_catalogs()
 
 
 def test_there_are_recipes_to_check():
-    # exact count: 12 since the three recipes of the ST22 consolidation were dropped (RECIPES-CONSOLIDATE-ST22, 2026-11-29)
-    assert len(RECIPES) == 12
+    # exact count: 12 (8 once the four old templates were removed, D-0876) since the three recipes of the ST22 consolidation were dropped (RECIPES-CONSOLIDATE-ST22, 2026-11-29)
+    # 9 since cgmlst_hamming (a recipe of the demo, listed in the demo deployment) was moved from assets/demo_recipes into testing/recipes (233e8063)
+    assert len(RECIPES) == 9
 
 
 @pytest.mark.parametrize("path", RECIPES, ids=[f"{p.parent.name}/{p.stem}" for p in RECIPES])
@@ -35,7 +35,7 @@ def test_the_recipe_has_no_error(path):
 def test_the_checker_can_fail_on_a_shipped_recipe(tmp_path):
     """The guard is real: the same recipe without one label is refused."""
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/3_test_no_joins.yaml"
+    source = ROOT / "testing/recipes/3_test_no_joins.yaml"
     work = tmp_path / "pipelines"
     shutil.copytree(source.parent, work)
     target = work / source.name
@@ -44,24 +44,25 @@ def test_the_checker_can_fail_on_a_shipped_recipe(tmp_path):
     lines = text.split("\n")
     first = next(i for i, line in enumerate(lines) if line.startswith("    ui_label:"))
     target.write_text("\n".join(lines[:first] + lines[first + 1:]))
-    result = check_recipe_file(target, "run", catalogs=CATALOGS, base=ROOT)
+    result = check_recipe_file(target, "run", catalogs=CATALOGS)
     assert any("ui_label" in p.message for p in result.errors)
 
 
 # -- no shipped pipeline step is without a description (advice S04 schema, J03 join, G02 group, P02 plot)
 
-PIPELINES = sorted((ROOT / "config/data_analysis_recipes/pipelines").glob("*.yaml"))
+PIPELINES = sorted(p for p in (ROOT / "testing/recipes").glob("*.yaml") if not p.name.endswith(".data.yaml"))
 DESCRIPTION_ADVICE = {"S04", "J03", "G02", "P02"}
 
 
-def _missing_descriptions(path, base=None):
-    result = check_recipe_file(path, "run", catalogs=CATALOGS, **({"base": base} if base else {}))
+def _missing_descriptions(path):
+    result = check_recipe_file(path, "run", catalogs=CATALOGS)
     return [p.text(path.name) for p in result.problems if p.code in DESCRIPTION_ADVICE]
 
 
 def test_there_are_pipelines_to_check():
     # 4 pipelines since 2_..., demo_abromics and 1_Abromics were dropped into 1_test_data_ST22_dummy (2026-11-29)
-    assert len(PIPELINES) == 4
+    # 5 since cgmlst_hamming (a pipeline of the demo) joined testing/recipes (233e8063)
+    assert len(PIPELINES) == 5
 
 
 @pytest.mark.parametrize("path", PIPELINES, ids=[p.stem for p in PIPELINES])
@@ -72,11 +73,11 @@ def test_no_shipped_pipeline_step_lacks_a_description(path):
 def test_the_description_check_can_fail(tmp_path):
     """The same recipe without one description (the plot of 3_test_no_joins) is reported."""
     import shutil
-    source = ROOT / "config/data_analysis_recipes/pipelines/3_test_no_joins.yaml"
+    source = ROOT / "testing/recipes/3_test_no_joins.yaml"
     work = tmp_path / "pipelines"
     shutil.copytree(source.parent, work)
     target = work / source.name
     lines = target.read_text().split("\n")
     first = next(i for i, line in enumerate(lines) if line.startswith("        description:"))
     target.write_text("\n".join(lines[:first] + lines[first + 1:]))
-    assert _missing_descriptions(target, base=ROOT) != []
+    assert _missing_descriptions(target) != []

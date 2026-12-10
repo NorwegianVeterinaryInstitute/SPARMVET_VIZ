@@ -188,7 +188,7 @@ def test_the_trial_of_a_drop_asks_the_rule_with_the_place_of_the_plot_and_follow
     def answer(self, place, columns):
         asked.append((place, list(columns)))
         return "STAND-IN: the join at step 1 of T1:J reads sample_id."
-    monkeypatch.setattr(key_drop.DropGate, "problem", answer)
+    monkeypatch.setattr(key_drop.DropGate, "plain_refusal", answer)
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
     assert asked == [("T3:p1", ["sample_id", "year"])]
     assert _nodes_of(world) == [] and world.trial.tried == []
@@ -203,8 +203,9 @@ def test_the_trial_refuses_a_column_the_app_cannot_follow_with_the_real_sentence
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "year"])
     assert _nodes_of(world) == [] and world.trial.tried == []
     message = world.notes[-1]
-    assert message.startswith("The app cannot YET follow the column 'year' at T3:p1 to the end") and "the drop is not written" in message
-    assert "step 1 of T2:J (polars_unpivot), a step the app cannot read" in message and message.endswith("Nothing was tried.")
+    assert message.startswith("Cannot drop 'year' at ") and "it cannot YET be followed to the end by the app" in message
+    assert "it reaches a step the app cannot read (polars_unpivot)" in message and message.endswith("Nothing was tried.")
+    assert "T2:J" not in message and "step 1 of" not in message, "no node id and no step number in the words of the user (walk 2026-12-05, finding 7)"
 
 
 def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatch):
@@ -221,9 +222,12 @@ def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatc
 
 
 def test_several_columns_at_once_next_to_a_key_are_all_tried_at_a_plot(monkeypatch):
-    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them."""
-    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year", "source")])
-    assert _nodes_of(world) == [("sample_id", "T3:p1"), ("year", "T3:p1"), ("source", "T3:p1")]
+    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `year` is the x of the plots, so a plot reads it and it is refused with the sentence of
+    that rule; the columns no plot draws are all tried."""
+    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "gene", "source")])
+    assert _nodes_of(world) == [("sample_id", "T3:p1"), ("gene", "T3:p1"), ("source", "T3:p1")]
+    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
+    assert _nodes_of(drawn) == [] and "drawn by the plot p1" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
 
 
 def test_a_filter_on_either_column_of_a_two_name_key_carries_the_warning():
@@ -591,7 +595,7 @@ def test_a_refused_key_drop_shows_the_reason_and_the_next_step_can_still_be_trie
     is then tried. (As built, a refusal at a T1/T2 place comes only from `audit_copy.add_step`, tested in libs/utils/tests/test_key_drop.py.)"""
     from app.tests.test_trial_panel_dependencies import _flush
     sentence = "Cannot drop the column 'sample_id' at T3:p1: it is read as a join key by step 1 of T1:J. Use a row filter or a removal by key instead."
-    monkeypatch.setattr(key_drop.DropGate, "problem", lambda self, place, columns: sentence if "sample_id" in columns else None)
+    monkeypatch.setattr(key_drop.DropGate, "plain_refusal", lambda self, place, columns: sentence if "sample_id" in columns else None)
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "sample_id"])
     assert _nodes_of(world) == [] and world.trial.tried == []
     assert world.notes[-1] == sentence + " Nothing was tried."

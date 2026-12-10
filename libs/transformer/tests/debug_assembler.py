@@ -22,7 +22,8 @@ project_root = Path(__file__).resolve().parent.parent.parent.parent
 # STRICT BAN: sys.path.append / sys.path.insert are explicitly forbidden. Rely on pip install -e.
 
 try:
-    from ingestion.ingestor import DataIngestor
+    from ingestion.ingestor import ingest
+    from utils.example_data import example_data_file_of, read_example_data
     from utils.config_loader import ConfigManager
     from transformer.data_wrangler import DataWrangler
     from transformer.data_assembler import DataAssembler
@@ -35,7 +36,7 @@ except ImportError as e:
     sys.exit(1)
 
 
-def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str = None, tmp_dir: str = None):
+def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = None, tmp_dir: str = None):
     """
     Consolidated Assembly Layer Debugger (ADR 012 / ADR 018).
     Orchestrates Layer 1 (Wrangler) and Layer 2 (Assembler) execution.
@@ -63,18 +64,10 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
         print("  └── ❌ Error: No 'joins' found in data analysis recipe.")
         return
 
-    # 2. Initialize Ingestor
-    # Default search directory for mock assets per Project Conventions
-    default_data_dir = str(project_root / "assets/test_data")
-    data_dir = data_dir_override or default_data_dir
-
-    if not os.path.exists(data_dir):
-        print(
-            f"  └── ⚠️  Warning: Data directory '{data_dir}' not found. Falling back to project assets.")
-        data_dir = default_data_dir
-
-    ingestor = DataIngestor(data_dir)
-    print(f"  └── 📥 Ingestion Base: {data_dir}")
+    # 2. The data files: those the example-data file of the recipe lists (W5: the recipe names no data file, D-0967, D-1022), relative to the base
+    base = base_override or str(project_root)
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(data_analysis_recipe.get("id") or Path(data_analysis_recipe_path).stem), None, base=base)
+    print(f"  └── 📥 Data files: {listing.file.name} (paths relative to {base})")
 
     # 3. Identify all available schemas in data analysis recipe
     all_schemas = {}
@@ -91,7 +84,11 @@ def run_assembler_debug(data_analysis_recipe_path: str, data_dir_override: str =
     #    by the ingestion itself, then the tier-1 steps of the dataset). A failure stops the run: nothing is skipped.
     #    Before any step, every table that takes part in the completion of the ids gets a line for each entity id it lacks and its marker column
     #    (`utils.id_completion`, the same calls as `DataOrchestrator._completed`): a recipe step may read a marker column, as the shipped ResFinder does.
-    read_plain: Dict[str, pl.LazyFrame] = {ds_id: ingestor.ingest(ds_id, ds_schema)[0] for ds_id, ds_schema in all_schemas.items()}
+    missing = {ds_id: (listing.entries[ds_id].problem if ds_id in listing.entries else "not listed") for ds_id in all_schemas
+               if ds_id not in listing.entries or not listing.entries[ds_id].usable}
+    if missing:
+        raise SystemExit(f"  └── ❌ No data file for {missing} in {listing.file.name}")
+    read_plain: Dict[str, pl.LazyFrame] = {ds_id: ingest(listing.entries[ds_id].path, ds_id, ds_schema) for ds_id, ds_schema in all_schemas.items()}
     parts = participants(data_analysis_recipe)
     if parts:
         read = [read_ids(read_plain[p.table], p) for p in parts]
@@ -203,7 +200,7 @@ if __name__ == "__main__":
     parser.add_argument("--data-analysis-recipe", required=True,
                         help="Path to pipeline data analysis recipe YAML.")
     parser.add_argument(
-        "--data", help="Optional override for source data directory.")
+        "--base", help="The folder the paths of the example-data file are relative to (default: the project root).")
     parser.add_argument(
         "--tmp", default=None,
         help="Output directory for parquet/TSV files (default: <project_root>/tmp/).")
@@ -218,4 +215,4 @@ if __name__ == "__main__":
     if out:
         p = Path(out)
         out = str(p.parent) if p.suffix else str(p)
-    run_assembler_debug(args.data_analysis_recipe, args.data, out)
+    run_assembler_debug(args.data_analysis_recipe, args.base, out)

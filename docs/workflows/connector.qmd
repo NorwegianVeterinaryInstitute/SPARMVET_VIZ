@@ -20,7 +20,7 @@ code:not(.sourceCode) {
 
 The active directory is `config/deployment/`. It was renamed from `config/connectors/` in Phase 23-A (2026-04-30). The new name better reflects the purpose of these files: they describe *how SPARMVET is deployed into a specific environment*, not merely how it connects to a data source.
 
-The dev fallback deployment is at `config/deployment/local/local.yaml`. The schema template is at `config/deployment/templates/deployment_template.yaml`.
+The dev fallback deployment is at `testing/deployments/local.yaml`. The schema template is at `config/deployment/templates/deployment_template.yaml`.
 
 ---
 
@@ -52,7 +52,7 @@ The Bootloader finds the active deployment through four levels (first match wins
 3.  /etc/sparmvet/deployment.yaml
     Used by: institutional server (sysadmin places at deploy time).
 
-4.  config/deployment/local/local.yaml   ← dev fallback
+4.  testing/deployments/local.yaml   ← dev fallback
     Used by: developer running directly from the repository.
 ```
 
@@ -70,9 +70,8 @@ deployment_type: filesystem      # "filesystem" | "irida" | "galaxy"
 project_root: "/data/pipeline/amr/"    # absolute base; all locations resolve under this
 
 locations:
-  raw_data:      "inputs/"       # Location 1 — raw files (TSV, Excel, VCF); read-only
-  data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; read-only
-  user_data: "sessions/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
+  data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; the app writes an uploaded recipe here, so it must be writable
+  user_data: "USER_DIRECTORY/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
   gallery:       "gallery/"      # Location 5 — gallery assets; read-only
 ```
 
@@ -119,19 +118,18 @@ irida:
 
 ---
 
-# The Five Locations in Detail
+# The Locations in Detail
 
-Every deployment defines the same four named locations. All are relative to `project_root`.
+Every deployment defines the same three named locations (the location `raw_data` was removed, D-1102: nothing read it). All are relative to `project_root`.
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
-| `raw_data` | Location 1 | Pipeline / admin / user upload | DataIngestor | Never modified by the app except via Data Ingestion feature |
 | `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator, DataAnalysisRecipeNavigator | Contains master YAML and all `!include` fragments |
 | `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy/IRIDA |
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
-- Locations 1, 2, 5: read-only for the app. Written by the pipeline or admin before deployment.
+- Locations 2 and 5 are written by the pipeline or admin before deployment; the app writes in the recipes folder only to keep an uploaded recipe, and never in the gallery.
 - Location 4: read-write by the app, which builds its own folder `SPARMVET-VIZ_APP` in it (the stored tables in `tables/` are safe to delete: they are rebuilt). Contains user work — do not delete without user consent.
 
 ---
@@ -164,27 +162,41 @@ Startup print: `[Bootloader] Connector: FilesystemConnector — fetch_data()`
 
 ---
 
-# `data_lookup` — Deployment Field
+# `pipeline_data`: the data a pipeline hands to the app (slice W6)
 
-**Optional field** (2026-05-02, ADR-048 §12; renamed from `prefer_discovery` by ADR-091):
+**Optional field** (2026-12-03; D-0974, D-0976, D-1007, D-1022; the key and variable names are PROVISIONAL):
 
 ```yaml
-data_lookup: by_dataset_id    # data_analysis_recipe_paths (default, when absent) | by_dataset_id
+pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"   # the file the pipeline writes
 ```
 
-With `by_dataset_id`, the orchestrator (`materialize_tier1`) strips the `source` block from each data analysis recipe schema entry before passing it to the ingestor. The ingestor then falls back to filename discovery in `raw_data_dir`, finding `*{schema_id}*.tsv` files.
+A pipeline (for example a Galaxy run) hands its results to the app by writing ONE file of the same form as a template's example-data file:
 
-This mirrors production connector behaviour: in Galaxy and IRIDA, pipeline output is delivered to `raw_data_dir` by the pipeline. The ingestor discovers files by schema ID name.
+```yaml
+recipe_id: 1_test_data_ST22_dummy      # the data analysis template this data is for
+tables:
+  Summary:
+    path: ./results/Summary.tsv        # relative to the project root (PROVISIONAL), as an example-data file
+    comment: optional, where the file came from
+  metadata_schema:
+    path: ./results/metadata.tsv
+```
 
-**`source.path` in data analysis recipes is a development shortcut only.** It provides a concrete example data path so developers can run the data analysis recipe locally. In production, `source.path` is never used — data is always discovered in `raw_data_dir`. The field is ignored when `data_lookup: by_dataset_id`.
+The environment variable `SPARMVET_PIPELINE_DATA` overrides the setting for one run (a Galaxy wrapper can set it per run). When HOME opens the recipe the file is for, every listed file is **copied into the session** with no question, with the origin "pipeline" and the listed path recorded per table (register and export). The listed files are only read.
 
-**When to set `data_lookup: by_dataset_id`:**
+- **All or none.** The file is not there, it names another recipe, a listed file is missing or its path is refused, or a table of the recipe has no file in it: nothing is imported, and HOME names every reason where the plots would be. Write the missing files and reload the page.
+- **No hidden fallback.** HOME reads every recipe only from its session (a recipe names no data file, W5, D-0967; nothing is found by a table name, D-0968). The example data of a template is not offered in a pipeline deployment.
+- **Sessions.** A new page on the same pipeline run reads the session already made on exactly these files; a new run with other data is another session.
 
 | Deployment | Set? | Reason |
 |---|---|---|
-| `config/deployment/pipeline_test/pipeline_test.yaml` | Yes | Simulates production connector delivery for pipeline app features testing |
-| Galaxy / IRIDA production deployments | Yes | Pipeline delivers data to `raw_data_dir` |
-| `config/deployment/local/local.yaml` (dev fallback) | No | Developers use `source.path` to point at arbitrary test data locations |
+| `testing/deployments/pipeline_test.yaml` | Yes | Simulates a pipeline that hands its data (`testing/data/by_dataset_id/pipeline_data.yaml`) |
+| Galaxy / IRIDA production deployments | Yes (to study after the demo, D-0976) | The pipeline writes the file; where it lives may change with the Galaxy study |
+| `testing/deployments/local.yaml` (dev fallback) | No | Developers choose a template and its example data, or upload their own files |
+
+## `data_lookup` (removed)
+
+The key `data_lookup` is removed (slice W5, D-0968): a deployment that still writes it does not start, and the message says to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file. Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
 
 ## `deployment_type: galaxy`
 
@@ -244,15 +256,14 @@ When `false`: the Data Ingestion section in System Tools is suppressed entirely,
 
 ## Dev fallback (`local.yaml`)
 
-The dev fallback is at `config/deployment/local/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
+The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
 
 ```yaml
-# config/deployment/local/local.yaml — dev fallback (level 4)
+# testing/deployments/local.yaml — dev fallback (level 4)
 # SPARMVET_VIZ (Local Dev)
 deployment_type: filesystem
 locations:
-  raw_data: "assets/test_data/"
-  data_analysis_recipes: "config/data_analysis_recipes/pipelines/"
-  user_data: "tmp/UI_TEST/user/"
+  data_analysis_recipes: "testing/recipes/"
+  user_data: "USER_DIRECTORY/"
   gallery: "assets/gallery_data/"
 ```

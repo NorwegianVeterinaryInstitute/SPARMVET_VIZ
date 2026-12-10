@@ -1,6 +1,6 @@
 """The one big move, on the shipped recipes (D-0586, D-0610, D-0613): a joined table starts from a data table and the metadata comes in by a left join.
 
-What is checked, on every shipped recipe of `pipelines/` and `templates/` and on the tables the move rewrote:
+What is checked, on every shipped recipe of `testing/recipes/` and on the tables the move rewrote:
 - no joined table has the metadata (`metadata_schema`) as its first ingredient, and no join step with the metadata is an inner join (a look-up list may be);
 - the two QA tables made from the metadata alone are data schemas on the metadata file (same file, own name, own marker), not joins of one ingredient;
 - VirulenceFinder is a data schema with a `completion` block (not an additional dataset) in the two recipes that read it;
@@ -15,7 +15,7 @@ stays: it counts the joined tables by their form for the data-first measurements
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipes_data_first.py -q
 
 # @deps
-# consumes: config/data_analysis_recipes/pipelines/*.yaml, config/data_analysis_recipes/templates/*.yaml, app/modules/orchestrator.py, app/src/bootloader.py
+# consumes: testing/recipes/*.yaml, app/modules/orchestrator.py, app/src/bootloader.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md
 # @end_deps
 """
@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 
 import polars as pl
+from app.tests.example_data_templates import has_example_data
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -31,9 +32,8 @@ from app.modules.data_analysis_recipe_validator import check_data_analysis_recip
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, NOT_IN_ORIGINAL, PIPELINES, ROOT, quiet
 
-TEMPLATES = ROOT / "config" / "data_analysis_recipes" / "templates"
 METADATA = "metadata_schema"
-SHIPPED = sorted(PIPELINES.glob("*.yaml")) + sorted(TEMPLATES.glob("*.yaml"))
+SHIPPED = sorted(p for p in PIPELINES.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +66,7 @@ def inner_joins_with_the_metadata(raw: dict) -> list:
 # -- the rule on every shipped recipe -------------------------------------------------------------------
 
 def test_the_list_of_shipped_recipes_is_not_empty():
-    assert len(SHIPPED) >= 8, "the discovery would test nothing (5 pipeline recipes and 3 templates after the three recipes were dropped, 2026-11-29)"
+    assert len(SHIPPED) >= 4, "the discovery would test nothing (4 recipes of testing/recipes after the four old templates were removed, D-0876)"
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
@@ -106,18 +106,21 @@ def test_the_check_finds_an_inner_join_with_the_metadata_again():
 
 def test_the_two_qa_tables_made_from_the_metadata_are_data_schemas_on_its_file():
     raw = raw_of(PIPELINES / f"{DEMO}.yaml")
-    meta_path = raw[METADATA]["source"]["path"]
+    # W5 (D-0967): the files are named in the example-data file of the template; the two QA tables list the metadata's file
+    from utils.example_data import example_data_file_of, read_example_data
+    listed = {t: e.text for t, e in read_example_data(example_data_file_of(PIPELINES / f"{DEMO}.yaml"), DEMO, None, base=ROOT).entries.items()}
+    meta_path = listed[METADATA]
     for name in ("QA_year_types", "QA_aggregated_no_key"):
         assert name not in raw["joins"]
         schema = raw["data_schemas"][name]
-        assert schema["source"]["path"] == meta_path
+        assert listed[name] == meta_path
         assert schema["completion"]["marker"] == f"{name}_not_in_original_data"
     targets = {p["target_dataset"] for g in raw["analysis_groups"].values() for p in g["plots"].values()}
     assert {"QA_year_types", "QA_aggregated_no_key"} <= targets
 
 
 def test_the_two_qa_tables_are_what_they_were_with_the_new_marker(tmp_path):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO)
     work = tmp_path
     year = quiet(orchestrator.materialize_tier1, DEMO, "QA_year_types", work / "t_year.parquet", keys=keys).collect()
@@ -140,7 +143,7 @@ def test_virulencefinder_is_a_data_schema_with_a_completion_block():
                                                    "VirulenceFinder", "QA_year_types", "QA_aggregated_no_key"]),
                                            ("figshare_integration", ["metadata_schema", "fg_phenotypes", "fg_genotypes"])])
 def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = raw_of(PIPELINES / f"{recipe}.yaml")
     report = quiet(orchestrator.id_report, recipe, raw)
     assert sorted(t.table for t in report.tables) == sorted(tables) and report.check3_ok
@@ -153,7 +156,7 @@ def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables)
 # -- the rewritten joined tables: the same entities and the same rows ----------------------------------
 
 def built(work, recipe, collection, tier=1):
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, recipe)
     path = work / f"t_{recipe}_{collection}.parquet"
     t1 = quiet(orchestrator.materialize_tier1, recipe, collection, path, keys=keys).collect()
@@ -200,15 +203,15 @@ def test_virulencefinder_keeps_its_own_marker_and_nothing_is_added_in_the_shippe
 
 # -- every shipped recipe passes the checks and the load gate ----------------------------------------------
 
-@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")) + sorted(TEMPLATES.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
 def test_every_shipped_recipe_passes_the_recipe_check(path):
     problems = validate_data_analysis_recipe(path)
     assert problems == [], "\n".join(str(p) for p in problems)
 
 
-@pytest.mark.parametrize("path", sorted(PIPELINES.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [p for p in SHIPPED if has_example_data(p)], ids=lambda p: p.stem)      # no example data, no data to check (D-1022)
 def test_every_shipped_pipeline_recipe_passes_the_data_check(path):
-    check = quiet(check_data_analysis_recipe_data, path, ROOT, "data_analysis_recipe_paths", None)
+    check = quiet(check_data_analysis_recipe_data, path, None)
     assert check.problems == [] and check.ids_error is None
 
 
@@ -222,7 +225,7 @@ def test_the_load_gate_keeps_every_shipped_pipeline_recipe():
             if v is not None:
                 os.environ[k] = v
     assert gate.rejected_data_analysis_recipes == {}
-    assert {p.stem for p in PIPELINES.glob("*.yaml")} <= set(gate.available_data_analysis_recipes)
+    assert {p.stem for p in SHIPPED} <= set(gate.available_data_analysis_recipes)
 
 
 # -- the dry run of the big move lists nothing of the move on the shipped files ----------------------------

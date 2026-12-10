@@ -8,12 +8,14 @@ info:
     Shows estimated means with the 95% confidence interval of each mean. Ideal for summarised data where individual
     values are not available. The interval is the uncertainty of the mean, not the spread of the isolates.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/4-barplot-with-error-bar.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 8 rows and 4 columns (species, mean_mic, ci_low, ci_high).
-    source: {type: local_tsv, path: ./assets/gallery_data/error_bar/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

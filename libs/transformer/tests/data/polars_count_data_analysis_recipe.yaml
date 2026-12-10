@@ -10,7 +10,6 @@ info:
     law, rules_data_engine.md section 2). Every key is written; nothing is a default.
 source:
   type: local_tsv
-  path: libs/transformer/tests/data/polars_count_test.tsv
 null_values: ['']
 strip: false
 input_fields:

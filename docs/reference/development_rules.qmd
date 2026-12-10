@@ -93,7 +93,7 @@ For production: (when prototype advanced enough)
 All data must pass through `libs/ingestion/` validation rules before hitting the rest of the app.
 
 - If a new organism or dataset is added, you **must** update the YAML data analysis recipe.   
-- The Ingestion Adapter `libs/ingestion/adapters_?.py` is responsible for catching "Dirty Data" before it reaches `libs/transformer` (aka. it checks compliance to the data contract of the data analysis recipe, for example `config/data_analysis_recipes/pipelines/<data_analysis_recipe_id>.yaml`).
+- The Ingestion Adapter `libs/ingestion/adapters_?.py` is responsible for catching "Dirty Data" before it reaches `libs/transformer` (aka. it checks compliance to the data contract of the data analysis recipe, for example `testing/recipes/<data_analysis_recipe_id>.yaml`).
 
 - [ ] What we here by dirty data : not conforming by the data contract defined in the data analysis recipe (`config/data_analysis_recipes/`)
 
@@ -116,7 +116,7 @@ We use a "Bottom-Up" testing approach:
 Before committing new data analysis recipe rules, you **must** use the Layer 2 debugger to verify ingestion and transformation independently of the Shiny UI:
 ```bash
 ./.venv/bin/python ./libs/transformer/tests/debug_wrangler.py \
---data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
+--data-analysis-recipe ./testing/recipes/1_test_data_ST22_dummy.yaml
 ```
 :::
 
@@ -155,7 +155,7 @@ Assemblies are defined in the `joins` block of the pipeline YAML.
 Use the Assembly Debugger to verify multi-source logic with "EVE" traceability:
 ```bash
 ./.venv/bin/python ./libs/transformer/tests/debug_assembler.py \
---data-analysis-recipe ./config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml
+--data-analysis-recipe ./testing/recipes/1_test_data_ST22_dummy.yaml
 ```
 Output results are materialized in `tmp/EVE_assembler_*.tsv` for audit.
 :::

@@ -8,12 +8,14 @@ info:
     The empirical cumulative distribution function shows the share of values at or below any threshold. Useful for
     comparing MIC distributions of several species without choosing bins.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/ecdf.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 30 rows and 2 columns (species, mic_value).
-    source: {type: local_tsv, path: ./assets/gallery_data/ecdf/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

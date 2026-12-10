@@ -12,7 +12,7 @@ from pathlib import Path
 import polars as pl
 
 import transformer.actions  # noqa: F401
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest
 from transformer.data_wrangler import DataWrangler
 
 FILE = Path(__file__).resolve().parent / "data" / "virulencefinder_isolation_method.tsv"   # the two columns of the delivered VirulenceFinder file (all 984 rows)
@@ -21,14 +21,14 @@ COLUMN = "metadata_isolation_method"
 
 def _schema(null_values):
     return {
-        "source": {"type": "local_tsv", "path": str(FILE)},
+        "source": {"type": "local_tsv"},
         "null_values": null_values, "strip": False,
         "input_fields": {"sample_id": {"type": "String"}, COLUMN: {"type": "String"}},
     }
 
 
 def _ingest(null_values):
-    lf, _ = DataIngestor(str(FILE.parent)).ingest("VirulenceFinder", _schema(null_values))
+    lf = ingest(FILE, "VirulenceFinder", _schema(null_values))
     return lf.collect()
 
 
@@ -44,7 +44,7 @@ def test_without_na_in_the_missing_values_the_text_is_kept_as_it_is():
 
 
 def test_an_explicit_drop_step_removes_the_column_and_nothing_else():
-    lf, _ = DataIngestor(str(FILE.parent)).ingest("VirulenceFinder", _schema(["NA"]))
+    lf = ingest(FILE, "VirulenceFinder", _schema(["NA"]))
     out = DataWrangler().run(lf, [{"action": "polars_drop", "columns": [COLUMN], "strict": True}]).collect()
     assert out.columns == ["sample_id"] and out.height == 984
 
@@ -53,6 +53,6 @@ def test_the_recipe_can_say_that_na_is_missing_for_this_field_only():
     """The per-field override: the schema keeps `NA` as text, the field says it is a real missing value (not recorded)."""
     schema = _schema([""])
     schema["input_fields"][COLUMN] = {"type": "String", "null_values": ["NA"]}
-    lf, _ = DataIngestor(str(FILE.parent)).ingest("VirulenceFinder", schema)
+    lf = ingest(FILE, "VirulenceFinder", schema)
     df = lf.collect()
     assert df[COLUMN].null_count() == 984

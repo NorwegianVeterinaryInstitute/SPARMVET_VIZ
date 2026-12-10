@@ -17,11 +17,12 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.modules.session_data import SHORT_HASH_LENGTH
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 REPO = Path(__file__).resolve().parents[2]
 OPEN_RECIPE = "1_test_data_ST22_dummy"
-TABLE_FILE = REPO / "assets" / "test_data" / OPEN_RECIPE / "test_data_ResFinder_20260307_105756.tsv"
+TABLE_FILE = REPO / "testing" / "data" / OPEN_RECIPE / "test_data_ResFinder_20260307_105756.tsv"
 REASON = "seeded step of the earlier session"
 
 
@@ -43,13 +44,17 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
     manager.delete_all_sessions()
     msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
     step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T3:mlst_bar")
-    earlier = seed_register(manager, OPEN_RECIPE, msig, real_files(OPEN_RECIPE), label="earlier data", steps=[step])
+    earlier = seed_register(manager, OPEN_RECIPE, real_files(OPEN_RECIPE), label="earlier data", steps=[step])
 
     lines = TABLE_FILE.read_text().splitlines(keepends=True)
     other = tmp_path / "ResFinder_one_row_less.tsv"
     other.write_text("".join(lines[:-1]))
     sha = hashlib.sha256(other.read_bytes()).hexdigest()
-    copy = bootloader.get_app_folder("data_hashed") / sha[:2] / f"{sha}.tsv"
+    app = bootloader.get_app_folder("sessions").parent
+
+    def kept() -> list:
+        """W4a: every copy of the upload the app holds (the view's intake folder, or a session's own folder, D-1034)."""
+        return list(app.glob(f"session_intake/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv")) + list(app.glob(f"sessions/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv"))
     original = TABLE_FILE.read_bytes()
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
@@ -73,13 +78,13 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         expect(dialog).to_contain_text("This starts a new session", timeout=60_000)
         expect(dialog).to_contain_text("starts a new session on the original recipe")
         expect(dialog).to_contain_text("Your audit stays in")
-        assert not copy.exists() and _registers(manager) == [earlier]
+        assert not kept() and _registers(manager) == [earlier]
 
         # Cancel: closed, nothing kept, nothing made, the earlier session untouched
         dialog.get_by_role("button", name="Cancel: change nothing").click()
         expect(page.locator(".modal-content")).to_have_count(0, timeout=10_000)
         _wait_shiny(page)
-        assert not copy.exists() and _registers(manager) == [earlier] and _tree(manager.root / earlier) == saved
+        assert not kept() and _registers(manager) == [earlier] and _tree(manager.root / earlier) == saved
 
         # Apply again and say yes
         page.locator("#data_import_apply").click()
@@ -87,13 +92,15 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         page.locator("#data_import_confirm_new_session").click()
         expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
         _wait_shiny(page, 60_000)
-        assert copy.is_file()
+        assert kept()
         page.wait_for_function("() => !document.querySelector('.modal-content')", timeout=10_000)
         for _ in range(60):          # HOME's sync makes the register of the recipe on the new data
             if len(_registers(manager)) == 2:
                 break
             page.wait_for_timeout(500)
         assert len(_registers(manager)) == 2 and earlier in _registers(manager)
+        new = next(r for r in _registers(manager) if r != earlier)
+        assert [p.parent.parent.name for p in kept() if p.parent.parent.parent.name == "sessions"] == [new], "the upload is in the NEW session's own folder (D-1034)"
         assert _tree(manager.root / earlier) == saved       # the earlier session and its saved step: byte for byte
         assert TABLE_FILE.read_bytes() == original           # the user's own file is not changed
     finally:

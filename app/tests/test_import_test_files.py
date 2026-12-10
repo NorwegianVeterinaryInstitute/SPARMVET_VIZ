@@ -13,12 +13,12 @@ import polars as pl
 import pytest
 
 from ingestion.declared import apply_declared
-from ingestion.ingestor import DataIngestor, ingest_file
+from ingestion.ingestor import ingest_file
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
 UPLOADS = ROOT / "assets" / "test_uploads"
-DATA_ANALYSIS_RECIPE = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DATA_ANALYSIS_RECIPE = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 ACCEPTED = [
     ("FastP", "FastP_valid_changed.tsv"),
@@ -58,7 +58,7 @@ def test_these_files_fail_the_import_check(schemas, name):
 
 
 def test_the_valid_files_keep_the_sample_ids_and_change_only_the_named_column():
-    original = pl.read_csv(ROOT / "assets/test_data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv", separator="\t")
+    original = pl.read_csv(ROOT / "testing/data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv", separator="\t")
     changed = pl.read_csv(UPLOADS / "FastP_valid_changed.tsv", separator="\t")
     assert changed["sample_id"].to_list() == original["sample_id"].to_list()
     differing = [c for c in original.columns if original[c].to_list() != changed[c].to_list()]
@@ -66,7 +66,7 @@ def test_the_valid_files_keep_the_sample_ids_and_change_only_the_named_column():
 
 
 def test_the_bracken_file_changes_only_the_named_declared_column(schemas):
-    original = pl.read_csv(ROOT / "assets/test_data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv", separator="\t")
+    original = pl.read_csv(ROOT / "testing/data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv", separator="\t")
     changed = pl.read_csv(UPLOADS / "Bracken_valid_changed.tsv", separator="\t")
     assert changed["sample_id"].to_list() == original["sample_id"].to_list()
     differing = [c for c in original.columns if original[c].to_list() != changed[c].to_list()]
@@ -78,7 +78,7 @@ def test_the_files_are_exactly_what_the_script_generates(tmp_path):
     spec = importlib.util.spec_from_file_location("make_files", ROOT / "assets/scripts/create_import_test_files.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    written = module.build(ROOT / "assets/test_data/1_test_data_ST22_dummy", tmp_path)
+    written = module.build(ROOT / "testing/data/1_test_data_ST22_dummy", tmp_path)
     assert sorted(p.name for p in written) == sorted(p.name for p in UPLOADS.glob("*.tsv"))
     for path in written:
         assert path.read_bytes() == (UPLOADS / path.name).read_bytes(), f"{path.name} differs from the committed file"

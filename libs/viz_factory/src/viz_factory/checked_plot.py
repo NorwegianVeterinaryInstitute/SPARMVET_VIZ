@@ -2,7 +2,7 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure
+# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/wrangle_studio.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
@@ -281,10 +281,16 @@ class PlotContext:
 
 def error_figure(error: VisualizationError, size=(6.4, 4.8)):
     """A figure that shows the error in the place of the plot."""
+    return text_error_figure("The plot could not be drawn", str(error), size)
+
+
+def text_error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d62828"):
+    """A figure that holds a heading and a reason in the place of a plot, every line wrapped so that none runs over the edge (the one drawing path of such a picture: the plot's own
+    failure above and the failures of the table a plot reads that HOME shows in its place, demo walk 2026-12-05, finding 1)."""
     from matplotlib.figure import Figure
     figure = Figure(figsize=size)
-    body = "\n".join(textwrap.fill(line, 72) for line in str(error).splitlines())
-    figure.text(0.5, 0.5, "The plot could not be drawn\n\n" + body, ha="center", va="center", color="#d62828", fontsize=9)
+    body = "\n".join(textwrap.fill(line, 72) for line in str(text).splitlines())
+    figure.text(0.5, 0.5, f"{heading}\n\n{body}", ha="center", va="center", color=color, fontsize=9)
     return figure
 
 

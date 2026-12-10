@@ -34,6 +34,7 @@ matplotlib.use("Agg")
 
 import viz_factory  # noqa: F401  (registers the components)
 from test_every_yaml_example_renders import NOT_JUDGED, TABLE, layers_of, shape_of
+from utils.errors import VisualizationError
 from viz_factory.parameters import accepted_names, canonical_name, is_layer
 from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
 
@@ -496,12 +497,12 @@ TEXT_AS_LIST = {
 @pytest.mark.xfail(strict=True, reason="defect of the audit: a text where a list was meant is read by plotnine as its letters and drawn with no message")
 def test_defect_a_text_where_a_list_is_meant_is_refused(label):
     name, params, mapping = TEXT_AS_LIST[label]
-    with pytest.raises(Exception):
+    with pytest.raises(VisualizationError):
         run_layers(mapping, [{"name": "geom_point"}, {"name": name, "params": params}])
 
 
 def test_defect_guide_label_fails_on_every_use_and_says_so():
-    with pytest.raises(Exception, match="guide_label cannot work"):
+    with pytest.raises(VisualizationError, match="guide_label cannot work"):
         run_layers({"x": "x", "y": "y", "color": "g"}, [{"name": "geom_point"}, {"name": "guide_label", "params": {"mapping": "color", "labels": ["a"]}}])
 
 

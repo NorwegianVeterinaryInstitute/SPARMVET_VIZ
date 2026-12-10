@@ -17,6 +17,7 @@ What a person sees:
 - an app whose deployment hides the recipe name has the row with the control alone; an app without the audit has no control and the title alone.
 """
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Browser, Page, expect
 from shiny.run import ShinyAppProc
 
@@ -170,6 +171,7 @@ def test_the_control_stays_on_the_title_line_and_a_long_title_is_cut(page: Page,
 def test_with_the_recipe_name_hidden_the_row_holds_the_control_alone(browser: Browser, tmp_path):
     with g.running_app(tmp_path, deployment_extra={"branding": {"show_recipe_name": False}}) as (url, _log):
         page = browser.new_page(viewport={"width": 1500, "height": 1000})
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             page.goto(url)
             page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)
@@ -188,6 +190,7 @@ def test_with_the_recipe_name_hidden_the_row_holds_the_control_alone(browser: Br
 def test_without_the_audit_there_is_no_control_and_the_title_stays(browser: Browser, tmp_path):
     with g.running_app(tmp_path, features="pipeline-exploration-simple") as (url, _log):
         page = browser.new_page(viewport={"width": 1500, "height": 1000})
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             page.goto(url)
             page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)

@@ -41,6 +41,7 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 from utils import action_names
+from utils.example_data import is_example_data_file
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 NEW_KEY = "is_entity_id"
@@ -183,7 +184,7 @@ def recipe_files(root: Path) -> List[Tuple[Path, str]]:
     out: List[Tuple[Path, str]] = []
     base = root / "config/data_analysis_recipes"
     if base.is_dir():
-        for p in sorted(base.rglob("*.yaml")):
+        for p in sorted(q for q in base.rglob("*.yaml") if not is_example_data_file(q)):      # `<id>.data.yaml` is no recipe (D-1022)
             kind = "recipe template" if "templates" in p.relative_to(base).parts else "recipe"
             out.append((p, kind))
     gal = root / "assets/gallery_data"

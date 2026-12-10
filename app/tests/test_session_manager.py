@@ -129,33 +129,57 @@ def test_data_batch_hash_missing_file(tmp_path):
 
 def test_ensure_register_makes_a_session_with_a_stable_id_and_finds_it_again(sm, tmp_path):
     files = data_files(tmp_path / "d")
-    first = sm.ensure_register("my_pipeline", "a" * 64, files)
-    again = sm.ensure_register("my_pipeline", "a" * 64, files)
+    first = sm.ensure_register("my_pipeline", files)
+    again = sm.ensure_register("my_pipeline", files)
     assert again["session_id"] == first["session_id"] and again["revision"] == first["revision"]      # found, nothing written
     assert first["data_analysis_recipe_id"] == "my_pipeline" and "metadata_schema" not in first["main_data"]["files"]
     assert sm.session_dir(first["session_id"]).exists()
 
 
 def test_other_main_data_is_another_session_and_the_earlier_one_is_not_touched(sm, tmp_path):
-    one = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d1"))
-    two = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d2", main="sample_id\tgene\nS9\tmecA\n"), prefer=one["session_id"])
+    one = sm.ensure_register("my_pipeline", data_files(tmp_path / "d1"))
+    two = sm.ensure_register("my_pipeline", data_files(tmp_path / "d2", main="sample_id\tgene\nS9\tmecA\n"), prefer=one["session_id"])
     assert two["session_id"] != one["session_id"]
     assert sm.read_register(one["session_id"])["revision"] == one["revision"]
     assert len(sm.list_all_sessions()) == 2
 
 
 def test_a_new_metadata_file_is_a_new_version_of_the_same_session(sm, tmp_path):
-    one = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d1"))
-    two = sm.ensure_register("my_pipeline", "a" * 64, data_files(tmp_path / "d2", meta="sample_id\tspecies\nS1\tdog\n"))
+    one = sm.ensure_register("my_pipeline", data_files(tmp_path / "d1"))
+    two = sm.ensure_register("my_pipeline", data_files(tmp_path / "d2", meta="sample_id\tspecies\nS1\tdog\n"))
     assert two["session_id"] == one["session_id"] and two["current_metadata_version"] == "m2"
     assert [e["kind"] for e in two["events"]] == ["created", "metadata_update"]
 
 
-def test_a_changed_recipe_hash_is_recorded_in_the_same_session(sm, tmp_path):
+def test_the_session_found_keeps_its_own_copy_of_the_template(sm, tmp_path):
+    """W2 (D-0954, D-0975, D-0958) and D-1062: the copy of a session is made once and never changes. A look with the same content finds the same session and records
+    nothing; a template edited in content on the same data is ANOTHER session and the old one stays unchanged (D-1061)."""
+    from app.modules.recipe_copy import FlatCopy
     files = data_files(tmp_path / "d1")
-    one = sm.ensure_register("my_pipeline", "a" * 64, files)
-    two = sm.ensure_register("my_pipeline", "b" * 64, files)
-    assert two["session_id"] == one["session_id"] and two["recipe_sha256_seen"] == ["a" * 64, "b" * 64]
+    one = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\n"))
+    same = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\n"))
+    assert same["session_id"] == one["session_id"] and same["recipe_copy"] == one["recipe_copy"] and same["revision"] == one["revision"]
+    assert "recipe_sha256_seen" not in same and not [e for e in same["events"] if e["kind"] == "recipe_change"]
+    two = sm.ensure_register("my_pipeline", files, copy=FlatCopy("my_pipeline", "id: my_pipeline\ninfo: {ui_label: edited}\n"))
+    assert two["session_id"] != one["session_id"]
+    assert sm.read_register(one["session_id"]) == one
+
+
+def test_a_comment_only_edit_of_the_template_finds_the_same_session(sm, tmp_path):
+    """D-0979, D-1062: the flat copy is the parsed recipe written again, so a comment never reaches its content hash: a comment-only edit of the template on the same data is the SAME session (no new session)."""
+    from app.modules.recipe_copy import import_template
+    body = Path("assets/gallery_data/bar_simple/data_analysis_recipe.yaml").read_text()
+    tpl = tmp_path / "my_template.yaml"
+    tpl.write_text(body)
+    files = data_files(tmp_path / "d1")
+    one_copy = import_template(tpl)
+    one = sm.ensure_register("my_template", files, copy=one_copy)
+    tpl.write_text("# a new comment\n" + body.replace("\n", "  # and another\n", 3))
+    two_copy = import_template(tpl)
+    assert two_copy.content_sha256 == one_copy.content_sha256
+    two = sm.ensure_register("my_template", files, copy=two_copy)
+    assert two["session_id"] == one["session_id"] and len(sm.list_all_sessions()) == 1
+    assert sm.find_session("my_template", files, two_copy.content_sha256)["session_id"] == one["session_id"]
 
 
 def test_session_dir_created(sm):
@@ -170,7 +194,7 @@ def test_read_register_missing(sm):
 
 def test_the_register_holds_the_original_name_date_size_and_hash_of_each_main_file(sm, tmp_path):
     files = data_files(tmp_path / "d")
-    reg = sm.ensure_register("my_pipeline", "a" * 64, files)
+    reg = sm.ensure_register("my_pipeline", files)
     rec = reg["main_data"]["files"]["amr"]
     assert rec["original_name"] == "amr.tsv" and rec["sha256"] == files["amr"]["sha256"] and rec["size"] > 0 and len(rec["date"]) == 10
 
@@ -290,6 +314,37 @@ def test_delete_session(sm, tmp_path):
     assert not (sm.root / sid).exists()
 
 
+def test_delete_session_removes_the_audit_log_of_that_session_only(sm, tmp_path, tmp_location):
+    """D-0683: the audit log goes with its session (session_manager.py delete_session). MUTATION: drop the `delete_for_session` call and this fails."""
+    from app.modules import audit_log_use
+    from app.modules.audit_log import log_path
+    from app.modules.app_root import app_folder
+    sid = seed_session(sm, tmp_path / "d1")
+    other = seed_session(sm, tmp_path / "d2", files=data_files(tmp_path / "d2", main="sample_id\tgene\nS2\tmecA\n"))
+    for s in (sid, other):
+        assert audit_log_use.record_restored(tmp_location, {"session_id": s}, "r", 0) is None
+    folder = app_folder(tmp_location, "audit_logs")
+    assert log_path(folder, sid).is_file() and log_path(folder, other).is_file()
+    sm.delete_session(sid)
+    assert not log_path(folder, sid).exists(), "the log of the deleted session is still there"
+    assert log_path(folder, other).is_file(), "the log of another session was deleted"
+
+
+def test_a_restore_writes_the_session_restored_record(tmp_location):
+    """`record_restored` writes one `session_restored` record with the session and the steps in force. MUTATION: make it return before `append` and this fails."""
+    from app.modules import audit_log_use
+    from app.modules.audit_log import EVENT_RESTORED, AuditLog, log_path
+    from app.modules.app_root import app_folder
+    state = {"session_id": "s_20261205T100000_abcdef"}
+    assert audit_log_use.record_restored(tmp_location, state, "r", 3) is None
+    records = AuditLog(log_path(app_folder(tmp_location, "audit_logs"), state["session_id"])).read()
+    restored = [r for r in records if r["event"] == EVENT_RESTORED]
+    assert len(restored) == 1
+    assert "3" in str(restored[0]) and state["session_id"] in str(restored[0])
+    # no session yet: nothing is written, nothing raised
+    assert audit_log_use.record_restored(tmp_location, {}, "r", 3) is None
+
+
 # ---------------------------------------------------------------------------
 # HOM-54: delete_all_sessions
 # ---------------------------------------------------------------------------
@@ -368,7 +423,7 @@ def test_label_survives_a_new_data_or_recipe_record(sm, tmp_path):
     files = data_files(tmp_path / "d")
     sid = seed_session(sm, tmp_path / "d", files=files)
     sm.set_session_label(sid, "kept across the update")
-    sm.ensure_register("my_pipeline", "b" * 64, data_files(tmp_path / "d", meta="sample_id\tspecies\nS1\tdog\n"))
+    sm.ensure_register("my_pipeline", data_files(tmp_path / "d", meta="sample_id\tspecies\nS1\tdog\n"))
     assert sm.get_session_label(sid) == "kept across the update"
 
 
@@ -382,8 +437,8 @@ def test_stored_register_key_names(sm, tmp_path):
     sid = seed_session(sm, tmp_path / "d")
     raw = json.loads((sm.root / sid / "session.json").read_text())
     assert {"schema_version", "session_id", "revision", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data", "metadata_versions",
-            "current_metadata_version", "audits", "current_audit", "events"} <= set(raw)
-    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 8
+            "current_metadata_version", "audits", "current_audit", "events", "recipe_copy"} <= set(raw) and "recipe_snapshots" not in raw
+    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 10
 
 
 def test_stored_t3_ghost_key_names(sm, tmp_path):

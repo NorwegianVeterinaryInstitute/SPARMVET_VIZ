@@ -29,7 +29,7 @@ def clean_launch_env(monkeypatch, tmp_path):
 def _deployment(tmp_path, name="dep.yaml", contact=None, **extra):
     root = tmp_path / name.replace(".yaml", "_data")
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     body = {"deployment_type": "filesystem", "default_app_features": "qa", "locations": locations}
@@ -57,8 +57,8 @@ def test_a_recipe_that_fails_structure_is_excluded_and_recorded(tmp_path, monkey
 def test_a_recipe_whose_data_is_missing_is_listed_and_its_missing_file_is_named_when_it_is_chosen(tmp_path, monkeypatch):
     """The recipe is a valid format 1 recipe (the checker accepts it); only its data is wrong: the file is not there."""
     dep, root = _deployment(tmp_path)
-    recipe = tiny_recipe("mismatched", data_path="./assets/test_data/tiny/does_not_exist.tsv")
-    write_tiny(root / "data_analysis_recipes", recipe)
+    recipe = tiny_recipe("mismatched")
+    write_tiny(root / "data_analysis_recipes", recipe, data_path="./testing/data/tiny/does_not_exist.tsv")
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
 
     b = Bootloader()

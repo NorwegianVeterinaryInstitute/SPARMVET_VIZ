@@ -19,9 +19,9 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_view
+from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _load_data_analysis_recipe, _navigate_to_mlst_plot,
+from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
                                         _open_filters_panel, _wait_for_fb_col_option, _choose_fb_op, _wait_shiny)
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -29,6 +29,33 @@ SAVED_REASON = "seeded step of the saved session"
 
 
 OPEN_RECIPE = "1_test_data_ST22_dummy"   # the recipe the browser opens (`_load_data_analysis_recipe`)
+
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none; this module clicks the one it wants (the harness would click the first, maybe a refused one)
+
+
+def _load_data_analysis_recipe(page: Page, base_url: str, continue_label: str | None = None) -> None:
+    """Choose the open recipe and open it the way a user does. With a session list: "Continue this session" of the row `continue_label`, or, with no label, "Start a new session"
+    (the example data question is answered by the harness). A session that holds audit steps opens in Audit mode, which draws no group tabs: the helper switches to Exploration so that
+    the tabs of the recipe are there for the test."""
+    qc = page.locator(".nav-link:has-text('Quality Control')")
+    if qc.count() > 0 and qc.is_visible():
+        _wait_shiny(page)
+        return
+    _open_app(page, base_url)
+    page.locator("#data_analysis_recipe_id").select_option(OPEN_RECIPE)
+    page.wait_for_function("() => document.querySelector('#home_session_list') || document.querySelector('#home_groups_nav .nav-link')", timeout=60_000)
+    if page.locator("#home_session_list").count():
+        if continue_label:
+            page.locator("#home_session_list .spv-session-list-row").filter(has_text=continue_label).locator(".spv-session-list-continue").click()
+        else:
+            page.locator("#session_list_new").click()
+    page.wait_for_function("() => document.querySelector('#home_groups_nav .nav-link') || document.querySelector('#home_mode input[value=audit]:checked')", timeout=120_000)
+    _wait_shiny(page, 120_000)
+    if page.locator("#home_mode input[value=audit]:checked").count():
+        set_mode(page, "exploration")
+    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
+    _wait_shiny(page)
+
 OTHER_RECIPE = "restore_other_recipe"
 
 
@@ -45,15 +72,24 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
         msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
     else:
         msig = hashlib.sha256(recipe_id.encode()).hexdigest()
+    kept = None
     if recipe_id == OPEN_RECIPE and not other_data:
         files = real_files(OPEN_RECIPE)
+        kept = dict(files)      # a real session holds a copy of every table it was made on (W4a), so "Continue this session" can open it
     else:
         own = Path(tmp_path) / f"{label}.tsv"
         own.parent.mkdir(parents=True, exist_ok=True)
         own.write_text(f"a\tb\n{label}\t2\n")
         files = {"seed_table": {"path": str(own), "sha256": hashlib.sha256(own.read_bytes()).hexdigest()}}
+        if other_data and recipe_id == OPEN_RECIPE:
+            # W4b (D-0966, D-0968): the demo template has example data, so a view reads it ONLY from the session; a real session on other data holds copies of the tables it was made on. This one
+            # holds a copy of one real table (the session's own data, FastP) and records one more table (`seed_table`) that no copy and no view holds: the Restore compares the two sets
+            # and refuses with the "made on other data" line that names both.
+            fast = Path(real_files(OPEN_RECIPE)["FastP"]["path"]).resolve()
+            kept = {"FastP": {"path": str(fast), "sha256": hashlib.sha256(fast.read_bytes()).hexdigest()}}
+            files = {**files, **kept}
     steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")] if with_step else None
-    return seed_register(sm, recipe_id, msig, files, label=label, steps=steps)
+    return seed_register(sm, recipe_id, files, label=label, steps=steps, kept=kept)
 
 
 # A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is
@@ -64,8 +100,14 @@ _RECORD_NOTICES = """() => {
   if (window.__seenNotices) return;
   window.__seenNotices = [];
   const note = (node) => {
-    if (node.nodeType === 1 && node.classList && node.classList.contains('shiny-notification')) {
-      setTimeout(() => window.__seenNotices.push(node.textContent), 0);   // the text is filled in after the node is added
+    // One entry for each time a notice is SHOWN, in both ways Shiny does it: a whole notification added with its text inside, or a notification already there (a panel's result
+    // line has a fixed id) whose text node is REPLACED. A notification added empty gets its text node a moment later: that one is recorded then, not twice.
+    if (node.nodeType !== 1 || !node.classList) return;
+    if (node.classList.contains('shiny-notification-content-text')) {
+      window.__seenNotices.push(node.textContent);
+    } else if (node.classList.contains('shiny-notification')) {
+      const text = node.querySelector('.shiny-notification-content-text');
+      if (text && text.textContent) window.__seenNotices.push(node.textContent);
     }
   };
   new MutationObserver((records) => records.forEach(r => r.addedNodes.forEach(note)))
@@ -142,7 +184,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
     key_empty = _seed(sm, "restore_once_empty", with_step=False, other_data=True, tmp_path=tmp_path)      # S1: one session per recipe and data; this one is on other data
     safe = lambda key: key   # noqa: E731
     try:
-        _load_data_analysis_recipe(page, shiny_app.url)
+        _load_data_analysis_recipe(page, shiny_app.url, continue_label="restore_once_saved")
         page.evaluate(_RECORD_NOTICES)
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
@@ -160,11 +202,15 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         page.locator(saved_button).click()
         _notices(page, "1 restore of the session with a saved step", "Session restored", 1)
         _free(page, "1 restore of the session with a saved step")
+        # "Continue this session" (the helper above) already loaded this session's ghost, so this second Restore finds the same save and does not open Audit mode again (the effect
+        # `_open_audit_mode_after_restore` acts on a NEW save); the user is back in Exploration in the helper, so the test goes to Audit mode by hand. Opening Audit mode by a first restore
+        # is covered by `test_continue_after_reload_browser.py`.
+        set_mode(page, "audit")
         _wait_reasons(page, "1 the saved step is in the audit panel", [SAVED_REASON])
         # P-B5 (PROVISIONAL): a restored session that holds audit steps opens Audit mode, where the audited plot those steps were made for is shown
         expect(page.locator("#home_mode input[value=audit]")).to_be_checked(timeout=10_000)
         # slice 3a (PROVISIONAL): the band says that the restored steps are applied
-        expect(page.locator("#shown_band_ui")).to_contain_text("Restored session: 1 audit step is applied.", timeout=15_000)
+        expect(page.locator("#shown_band_ui")).to_contain_text("Audited", timeout=15_000)      # the "Restored session" line belongs to the first load (the Continue of the helper)
         # slice 3b (PROVISIONAL): Audit mode has no plot tabs; the plot area holds the plot of the tab Exploration had (nothing shown yet), where the saved step was made
         expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown: MLST Bar", timeout=15_000)
         expect(page.locator("#home_groups_nav")).to_have_count(0)
@@ -285,12 +331,28 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         _free(page, "refused restore on other data")
         text = " ".join(t for t in page.evaluate("() => window.__seenNotices") if "other data" in t)
         from app.modules.session_register import main_data_hash_of
-        from app.tests.real_data_identity import real_files
         old_hash = sm.read_register(key)["main_data"]["data_hash"]
-        now_hash = main_data_hash_of(real_files(OPEN_RECIPE))
+        from app.tests.real_data_identity import real_files
+        now_hash = main_data_hash_of({"FastP": {"sha256": real_files(OPEN_RECIPE)["FastP"]["sha256"]}})      # what the view reads for this session now: its own copy of FastP
         assert old_hash[:8] in text and now_hash[:8] in text and "restore_other_data.tsv" in text, text
         assert _seen(page, "Session restored") == 0, "a refused session was reported as restored"
         assert _reasons(page) == [] and SAVED_REASON not in _reasons(page), "a step of the other data reached the view"
         assert page.locator("#home_data_preview_badge").inner_text() == badge_before, "the table shown changed"
     finally:
         sm.delete_session(key)
+
+
+def test_the_notice_recorder_sees_a_whole_notification_and_a_replaced_text(page: Page):
+    """Control of `_RECORD_NOTICES`: a recorder that sees nothing would make every "no notice" assertion pass. Both ways Shiny shows a notice are recorded, once each."""
+    page.set_content("<body></body>")
+    page.evaluate(_RECORD_NOTICES)
+    step = lambda js: (page.evaluate(js), page.wait_for_timeout(150))      # noqa: E731 - Shiny does each of these in a task of its own
+    step("""() => { const w = document.createElement('div'); w.id = 'whole'; w.className = 'shiny-notification';
+      w.innerHTML = '<div class="shiny-notification-content"><div class="shiny-notification-content-text">whole one</div></div>'; document.body.appendChild(w); }""")
+    step("""() => { const e = document.createElement('div'); e.id = 'empty'; e.className = 'shiny-notification';
+      e.innerHTML = '<div class="shiny-notification-content"></div>'; document.body.appendChild(e); }""")
+    step("""() => { document.querySelector('#empty .shiny-notification-content').innerHTML = '<div class="shiny-notification-content-text">late one</div>'; }""")
+    step("""() => { document.querySelector('#whole .shiny-notification-content').innerHTML = '<div class="shiny-notification-content-text">replaced one</div>'; }""")
+    page.wait_for_timeout(300)
+    seen = page.evaluate("() => window.__seenNotices")
+    assert [sum(w in t for t in seen) for w in ("whole one", "late one", "replaced one")] == [1, 1, 1], seen

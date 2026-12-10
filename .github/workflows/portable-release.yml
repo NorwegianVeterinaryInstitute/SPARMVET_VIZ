@@ -1,0 +1,287 @@
+# The portable release: builds the two zips (full = with its own Python and libraries; source = for the uv way) on a
+# Windows and a Linux runner, starts each one from a fresh folder and opens the demo recipe in a headless browser
+# (assets/scripts/smoke_portable_release.py). The zips are kept as the artifacts of the run; publishing them is a manual step
+# (docs/deployment/release_howto.qmd).
+#
+# A third job builds the container image on Linux (Docker, the runner's own) and runs the same kind of smoke test on it (assets/scripts/smoke_release_image.py),
+# once as usual and once with a read-only file system (what Apptainer does with an image file).
+#
+# A job container-apptainer converts the same image to an Apptainer image file the way the guide says (the image is converted, D-1084) and runs assets/scripts/smoke_release_apptainer.py
+# on it, on a hostile computer (decoy libraries in the home folder Apptainer binds and in a PYTHONPATH): nothing of the computer may be loaded, and the export must hold a rendered report.html.
+# publish-image does not wait for it.
+#
+# Every zip smoke test (assets/scripts/smoke_portable_release.py, on both runners) also starts the release on a hostile computer, makes an export in the browser and requires a report.html
+# rendered by the Quarto INSIDE the release (the Windows zip holds the Windows Quarto, the Linux zip the Linux one; the uv way fetches the one of its runner at the first start;
+# a decoy `quarto` put first on the PATH of the app must never run, so the Quarto of the runner cannot be the one that rendered).
+#
+# A fourth job, publish-image, runs ONLY when a tag "release-..." is pushed, and only after the zips and the image have passed their smoke tests. It builds the
+# image once, smoke-tests those same bytes, and pushes them to ghcr.io/<owner>/sparmvet-demo (with the token of the job) and, when the repository secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist, to Docker Hub as <DOCKERHUB_USERNAME>/sparmvet-demo (evezeyl). linux/amd64 only. What the owner sets up once: docs/deployment/release_howto.qmd, section 7.
+#
+# It runs only when someone starts it from the Actions tab (a test run: nothing is pushed) or pushes a tag "release-...": it is not part of every push.
+#
+# What this does NOT test: a company PC. The runners are clean machines where the user is an administrator. The
+# no-admin condition is approximated (a fresh folder, uv and Python in a temporary folder, no change to PATH or the registry),
+# but AppLocker, WDAC, antivirus, SmartScreen and a proxy are not there. Someone must test a real office PC.
+name: portable-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["release-*"]
+
+# The workflow only reads the repository; the zips are kept as artifacts of the run. Only the job publish-image asks for more (packages: write), for itself.
+permissions:
+  contents: read
+
+# Action versions checked 2026-12-07 (gh api repos/<action>/releases/latest). setup-uv has no floating major tag (immutable releases), so it is pinned in full.
+jobs:
+  build-and-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      # uv's downloads (its Python, its cache) go to a temporary folder, as for a user who has nothing installed.
+      # The runner context is not available in env:, so the variables are set in a step.
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+          echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      # Python for the build script and the smoke test only; the release brings its own Python.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Build the full zip (own Python and libraries)
+        run: python assets/scripts/build_portable_release.py --flavour full --out out
+
+      - name: Build the source zip (for the uv way)
+        run: python assets/scripts/build_portable_release.py --flavour source --docs reuse --out out
+
+      - name: Smoke test, full zip
+        shell: bash
+        run: python assets/scripts/smoke_portable_release.py --zip out/sparmvet-demo-*-${{ runner.os == 'Windows' && 'windows' || 'linux' }}.zip --work "$RUNNER_TEMP/smoke_full"
+
+      - name: Smoke test, uv way
+        shell: bash
+        run: python assets/scripts/smoke_portable_release.py --zip out/sparmvet-demo-*-source.zip --work "$RUNNER_TEMP/smoke_uv"
+
+      - name: Keep the zips
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sparmvet-demo-${{ runner.os }}
+          path: out/*.zip
+          if-no-files-found: warn
+
+      - name: Show what the app printed when a smoke test failed
+        if: failure()
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP"/smoke_*/app_output.log; do echo "== $f"; tail -n 60 "$f"; done
+
+  container-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Build the image from the release profile
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:ci --engine docker
+
+      - name: Smoke test, image (folders mounted, again, settings mounted, nothing mounted)
+        run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_image"
+
+      - name: Smoke test, image with a read-only file system (approximates Apptainer; folders mounted, again, settings mounted)
+        run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_image_ro" --read-only
+
+      - name: Show the image when the smoke test failed (the container output is in the error above)
+        if: failure()
+        run: |
+          docker image ls sparmvet-demo
+
+  # The image converted to an Apptainer image file, run on a hostile computer (D-1081, D-1083, D-1084). Apptainer is installed with a well-known action pinned by its commit.
+  container-apptainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      # eWaterCycle/setup-apptainer v3.0.0, by its commit; the Apptainer version is named, never "latest" (the one the smoke test was written against).
+      - uses: eWaterCycle/setup-apptainer@95b5c781df5f72fd2271cc3cff06904a09d2a087
+        with:
+          apptainer-version: 1.5.5
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Build the image from the release profile
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:ci --engine docker
+
+      - name: Smoke test, the image converted for Apptainer (hostile computer)
+        run: python assets/scripts/smoke_release_apptainer.py --image sparmvet-demo:ci --engine docker --work "$RUNNER_TEMP/smoke_apptainer"
+
+      - name: Show the app output when the smoke test failed
+        if: failure()
+        run: |
+          for f in "$RUNNER_TEMP"/smoke_apptainer/app_*.log; do echo "== $f"; tail -n 60 "$f"; done
+
+  # Only on a pushed tag release-*, and only when the zips and the image above passed. Builds the image once, smoke-tests those same bytes, then pushes them.
+  publish-image:
+    if: startsWith(github.ref, 'refs/tags/release-')
+    needs: [build-and-smoke-test, container-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PYTHONUTF8: "1"
+      # The Docker Hub login is optional: the steps for it run only when both secrets are set. A secret cannot be tested in an `if`, so it is copied here.
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - name: uv folders in the temporary folder
+        shell: bash
+        run: |
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.8.27
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Playwright for the smoke test
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      # The names the image is pushed under: the release (the tag without "release-"), the commit, and latest. A registry accepts only lowercase names and tags of letters, digits, _ . -.
+      - name: Names and tags of the image
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#release-}"
+          if ! [[ "$version" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME cannot be an image tag. After release- use only letters, digits, underscore, dot and hyphen (for example release-0.1.0)."
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "IMAGE_VERSION=$version"
+            echo "IMAGE_COMMIT=$(git rev-parse --short HEAD)"
+            echo "GHCR_IMAGE=ghcr.io/$owner/sparmvet-demo"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the image from the release profile (once)
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:publish --engine docker
+
+      - name: Smoke test of the image that will be pushed
+        run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:publish --engine docker --work "$RUNNER_TEMP/smoke_publish"
+
+      - name: Push to ghcr.io (linux/amd64)
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$IMAGE_VERSION" "$IMAGE_COMMIT" latest; do
+            docker tag sparmvet-demo:publish "$GHCR_IMAGE:$tag"
+            docker push "$GHCR_IMAGE:$tag"
+          done
+
+      - name: Push to Docker Hub (linux/amd64)
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        shell: bash
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          for tag in "$IMAGE_VERSION" "$IMAGE_COMMIT" latest; do
+            docker tag sparmvet-demo:publish "$DOCKERHUB_USERNAME/sparmvet-demo:$tag"
+            docker push "$DOCKERHUB_USERNAME/sparmvet-demo:$tag"
+          done
+
+      - name: Docker Hub skipped
+        if: env.DOCKERHUB_USERNAME == '' || env.DOCKERHUB_TOKEN == ''
+        run: |
+          echo "::notice::Docker Hub was skipped because the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set. The image is on ghcr.io only. How to set them: docs/deployment/release_howto.qmd, section 7."
+
+      - name: What was pushed
+        shell: bash
+        run: |
+          {
+            echo "### Image pushed (linux/amd64)"
+            echo "- ghcr.io: \`$GHCR_IMAGE\` with the tags \`$IMAGE_VERSION\`, \`$IMAGE_COMMIT\`, \`latest\`"
+            if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+              echo "- Docker Hub: \`$DOCKERHUB_USERNAME/sparmvet-demo\` with the same tags"
+            else
+              echo "- Docker Hub: skipped (secrets not set)"
+            fi
+            echo "A new ghcr.io package starts private: make it public once (docs/deployment/release_howto.qmd, section 7)."
+          } >> "$GITHUB_STEP_SUMMARY"

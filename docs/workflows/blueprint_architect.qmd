@@ -87,7 +87,7 @@ clean re-export follows once licensed).](../UML/diagrams/UC-BLUEPRINT_What_a_use
 - **Create new:** the "New data analysis recipe" button opens a modal (slug / name / description / author),
   validates the slug is snake_case, and writes a minimal YAML stub
   (`info:` / `data_schemas` / `joins` / `analysis_groups`) to
-  `config/data_analysis_recipes/pipelines/{slug}.yaml`, then selects it. (BP-NEW-1.)
+  `testing/recipes/{slug}.yaml`, then selects it. (BP-NEW-1.)
 
 ### Select a node and fill its form
 
@@ -256,7 +256,7 @@ scalars (`theme`, `facet_by`, `palette`, `target_dataset`), `labels`, `guides`, 
 passthrough for gallery taxonomy / author notes.
 
 ```yaml
-{{< include ../../config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
+{{< include ../../testing/recipes/1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
 ```
 
 ### Why `factory_id` was removed cleanly

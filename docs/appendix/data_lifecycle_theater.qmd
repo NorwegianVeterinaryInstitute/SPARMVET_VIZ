@@ -5,6 +5,8 @@ draft: true
 ---
 <!-- ARCHIVED: Superseded by user_guide/audit_pipeline.qmd and ui_implementation_contract §5 (Comparison Mode). Preserved for historical reference. -->
 
+> **History, not the current flow.** This page describes the earlier "Tier 3 / Active Pane / Comparison Theater" design. The current text is [The Audit Pipeline](../user_guide/audit_pipeline.qmd) (Exploration and Audit mode, the places, "Confirm and add").
+
 ## 1. The Philosophy: Why Not Just One Dataset?
 
 Exploring large scientific datasets is often a trade-off between **safety** (not breaking the data) and **speed** (getting plots instantly). SPARMVET uses a **3-Tiered Data Lifecycle** to give you both.
@@ -20,9 +22,7 @@ Imagine you are a Chef in a high-pressure kitchen:
 ## 2. The 3-Tier Workflow
 
 ::: {.lightbox}
-![SEQ-AUDIT: exploration filters against the old Send to Audit and Apply (both removed in FLOW-3, 2026-11-27; the diagram is history),
-redrawn 2026-11-08 in plain language and current naming (ADR-085/ADR-086, since replaced by the Exploration and Audit modes: the diagram still says "My view", not "Tier 3"
-or "Active Pane"). Source: `docs/UML/app.mdj`, package `HOME` (ADR-096 — StarUML trial mode
+![SEQ-AUDIT: the picture is history. It shows the old "My view" and "Send to Audit" flow (removed in FLOW-3, 2026-11-27). The current flow is in the section "Current flow in HOME" below. Source: `docs/UML/app.mdj`, package `HOME` (ADR-096 — StarUML trial mode
 watermarks this image; a clean re-export follows once licensed). Naming note: this page's own
 prose below still uses the older "Tier 3 / Active Pane / Comparison Theater" terms — not yet
 refreshed (`DOC-TIER-PROSE-REFRESH-1`); the
@@ -57,7 +57,7 @@ The dashboard is organized into three distinct operational zones to ensure a hig
 
 ### The Right Sidebar (The Audit Stack 📜)
 - **Purpose**: Transparency and reproducibility.
-- **Reset Sync**: The blue **Reset Sync** button allows you to instantly revert your Tier 3 workspace back to the Tier 2 baseline.
+- **Remove a step**: There is no Reset Sync button. Each step has a bin (trash) button on its card. It removes that step at that place only; the other places of the same decision keep it until you remove it there.
 - **Order**: Your transformations are stacked visually, showing exactly how the "Leaf" data differs from the "Anchor."
 
 ## 4. Position-Aware Step lists: Before vs. After
@@ -74,12 +74,13 @@ In the **Audit Panel** (Right Sidebar), the order of your steps matters:
 | Feature | Reference Pane (Left) | Active Pane (Right) |
 |---|---|---|
 | **Data Format** | Toggleable (Wide/Long) | Usually Wide (for ease) |
-| **Recalculation** | Never | Only on **▶ Apply** |
+| **Recalculation** | Never | Exploration filters change only the table viewed, never a plot. In Audit mode a step is tried with **Try** and written with **Confirm and add** |
 | **Modification** | **Impossible** (Locked) | Fully Interactive |
 | **Label** | `"⚠️ View-only: For inspection"` | `"⚡ Workspace: Your Canvas"` |
 
 ---
 
 > [!TIP]
-> **Why the "Apply" Button?**
-> Scientific data can be huge. If the dashboard recalculated every time you typed a letter in a filter box, it would lag. The **▶ Apply** button gives you control—build your transformation strategy, then execute it all at once.
+> **Current flow in HOME (Exploration | Audit)**
+> - **Exploration:** filters change only the table you view ("Table to view"). They never change a plot and nothing is saved or exported.
+> - **Audit:** (1) show a place in "Path of the data" with **Show**; (2) build a condition in the Filters panel, or deselect columns; (3) press **Try** in the step bar and read what it changes; (4) write the reason; (5) press **Confirm and add** at each place. A step is never written without a reason.

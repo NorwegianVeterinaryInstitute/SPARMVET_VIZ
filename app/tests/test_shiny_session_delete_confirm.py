@@ -25,12 +25,13 @@ LABEL = "delete_confirm_card"
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
-def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shiny_app: ShinyAppProc):
+def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
+    before = {s["session_id"] for s in sm.list_all_sessions()}
     key = _seed(sm, LABEL, with_step=False)
-    other = _seed(sm, LABEL + "_other", with_step=False)
+    other = _seed(sm, LABEL + "_other", with_step=False, other_data=True, tmp_path=tmp_path)      # W2: one session per template and data (D-0999); two on the same data is an error state that runs nothing
     safe = session_input_id_part(key)
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
@@ -59,5 +60,7 @@ def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shin
         assert not (sm.root / key).exists(), "the confirmed delete left the folder"
         assert (sm.root / other).exists(), "the other session was touched"
     finally:
-        for k in (key, other):
+        page.close()   # no page is open while the sessions are removed: an open page makes the app write a new register for the open recipe at once
+        # also the session the app made for the open recipe on its real data while this test ran (the next test file of the process seeds its own)
+        for k in {s["session_id"] for s in sm.list_all_sessions()} - before | {key, other}:
             sm.delete_session(k)

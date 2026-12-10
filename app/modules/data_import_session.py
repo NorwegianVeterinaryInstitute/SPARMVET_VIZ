@@ -17,7 +17,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:import_impact, function:hashes_of_uploads, class:ImportImpact, function:dialog_title, function:dialog_lines, constant:CONFIRM_LABEL, constant:CONFIRM_LABEL_REOPEN, constant:CANCEL_LABEL
-# consumes: app/modules/data_store.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
+# consumes: app/modules/session_data.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_session.py
 # doc: .claude/design/session_register.md#4, .claude/rules/ui_implementation_contract.md#9, D-0720, D-0723
 # @end_deps
@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping
 
-from app.modules import data_store
+from app.modules import session_data
 from app.modules import session_register as sr
 
 # PROVISIONAL words (S8): the buttons of the dialog
@@ -61,41 +61,45 @@ class ImportImpact:
 
 
 def hashes_of_uploads(verdicts: Iterable) -> dict[Path, str]:
-    """The sha256 of the temporary file of each accepted candidate (the hash `data_store.put` will take at keeping, the same bytes). Reads the files; writes nothing."""
-    return {v.tmp_path: data_store.sha256_of(v.tmp_path) for v in verdicts if v.ok}
+    """The sha256 of the temporary file of each accepted candidate (the hash `session_data.put` will take at keeping, the same bytes). Reads the files; writes nothing."""
+    return {v.tmp_path: session_data.sha256_of(v.tmp_path) for v in verdicts if v.ok}
 
 
 def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hashes: Mapping[Path, str], *, recipe_id: str,
-                  sessions_root: Path | None = None, earlier_label: str = "") -> ImportImpact:
+                  sessions_root: Path | None = None, earlier_label: str = "", content_sha256: str | None = None) -> ImportImpact:
     """What the Apply of these (accepted) verdicts does to the session.
 
     `current_files` is `{table: {"sha256": ...}}` of the files the view reads now (`session_manager.files_now`), or None when they could not be read. The files after the Apply are the
     current ones with every table of each verdict (the assigned table and the tables that share its usual file) replaced by the upload. The main data change when the hash of the main
     files after differs from the one before (`session_register.main_data_hash_of`, the very function the register is looked up with), so a file of the same bytes changes nothing.
+    `content_sha256` (D-1062) is the content of the template the view runs: the session the dialog says it reopens is the one of THIS template content on the new data (None: not asked).
     A view that reads no main file yet (a recipe that waited for its data) has no earlier session: nothing is asked.
     """
     verdicts = [v for v in verdicts if v.ok]
     uploaded = {table: (v.tmp_path, v.name) for v in verdicts for table in v.tables}
     metadata_too = sr.METADATA_ID in uploaded
+    meta_tmp = uploaded[sr.METADATA_ID][0] if metadata_too else None
     if current_files is None:
-        main = tuple(sorted((t, uploaded[t][1]) for t in uploaded if t != sr.METADATA_ID))
+        # D-1018: a table that gets the same file as the metadata reads the metadata file: it is metadata for the identity of the session
+        main = tuple(sorted((t, uploaded[t][1]) for t in uploaded if t != sr.METADATA_ID and uploaded[t][0] != meta_tmp))
         return ImportImpact(new_session=bool(main), changed=main, metadata_too=metadata_too, earlier_label=earlier_label, unknown_now=True)
     if not sr.main_tables(current_files):
         return ImportImpact(new_session=False, metadata_too=metadata_too)
     after = {table: {"sha256": str((current_files.get(table) or {}).get("sha256") or "")} for table in current_files}
-    changed = []
-    for table, (tmp, name) in uploaded.items():
-        sha = upload_hashes[tmp]
-        if table != sr.METADATA_ID and sha != after.get(table, {}).get("sha256"):
-            changed.append((table, name))
-        after[table] = {"sha256": sha}
+    before = {table: dict(rec) for table, rec in after.items()}
+    for table, (tmp, _name) in uploaded.items():
+        after[table] = {"sha256": upload_hashes[tmp]}
+    # D-1018: the main data are the tables that are main AFTER the Apply (a table that reads the metadata file is metadata for the identity, `session_register.main_tables`)
+    main_after = set(sr.main_tables(after))
+    changed = [(table, name) for table, (tmp, name) in uploaded.items()
+               if table in main_after and upload_hashes[tmp] != before.get(table, {}).get("sha256")]
     if not changed:
         return ImportImpact(new_session=False, metadata_too=metadata_too)
     new_hash = sr.main_data_hash_of(after)
     reopened = None
     skipped: list = []
     if sessions_root is not None:
-        found = sr.find_registers(Path(sessions_root), recipe_id, new_hash, skipped)
+        found = sr.find_registers(Path(sessions_root), recipe_id, new_hash, skipped, content_sha256=content_sha256)
         reopened = found[0] if found else None
     return ImportImpact(new_session=True, changed=tuple(sorted(changed)), metadata_too=metadata_too, reopens=reopened, earlier_label=earlier_label,
                         new_main_hash=new_hash, skipped=tuple(s.get("session_id", "") for s in skipped))

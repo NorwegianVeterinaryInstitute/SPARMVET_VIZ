@@ -170,3 +170,20 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/cgmlst-recipe, tip 016da156 (cgMLST demo recipe and its two deployments), merged into dev as 3a242fd2. Restore: git branch task/cgmlst-recipe 016da156
 - task/demo-best-hit, tip 04117a3b. Merged into dev (ancestor of dev, checked by the coordinator); the merge commit was not found in the handoff or the tasks at this record. Restore: git branch task/demo-best-hit 04117a3b
 - task/demo-plan, tip afb5bbf0. Merged into dev (ancestor of dev, checked by the coordinator); the merge commit was not found in the handoff or the tasks at this record. Restore: git branch task/demo-plan afb5bbf0
+
+## 2026-12-02, records after the merges of tonight into dev (dev 25410a01; deleted local branches and worktrees after their merge)
+
+- task/audit-followups, tip a448f374 (merged into dev as 9f1e0475). Restore: git branch task/audit-followups a448f374
+- task/lineage-legend-once, tip 4423d0fc (merged into dev in 0beda68b). Restore: git branch task/lineage-legend-once 4423d0fc
+- task/tests-batch, tip eb6ea30d (merge; holds task/flaky-tests 7aab5d94, f701fdb3, and task/dev-filter-notice 9dd43a5d). Restore: git branch task/tests-batch eb6ea30d
+- task/flaky-tests, tip f701fdb3 (merged through eb6ea30d). Restore: git branch task/flaky-tests f701fdb3
+- task/dev-filter-notice, tip 9dd43a5d (merged through eb6ea30d). Restore: git branch task/dev-filter-notice 9dd43a5d
+- task/gallery-small, tip cc32e493. Restore: git branch task/gallery-small cc32e493
+- task/data-checks, tip a220bdfa. Restore: git branch task/data-checks a220bdfa
+- task/filter-dialog-words, tip c21757d9. Restore: git branch task/filter-dialog-words c21757d9
+- task/doc-review-1, tip 98112d63. Restore: git branch task/doc-review-1 98112d63
+- task/doc-review-2, tip 5c3ceae4. Restore: git branch task/doc-review-2 5c3ceae4
+- task/doc-review-3, tip 25410a01. Restore: git branch task/doc-review-3 25410a01
+- task/blueprint-duplicate-id, tip 349d1474. Restore: git branch task/blueprint-duplicate-id 349d1474 (2026-12-04, FOR_EVE item 75, D-1047)
+- task/one-python, tip 5bb9f719. Restore: git branch task/one-python 5bb9f719 (2026-12-04, FOR_EVE item 75, D-1047)
+- trial/formula-d, tip bd1697cb. Restore: git branch trial/formula-d bd1697cb (2026-12-04, FOR_EVE item 75, D-1047)

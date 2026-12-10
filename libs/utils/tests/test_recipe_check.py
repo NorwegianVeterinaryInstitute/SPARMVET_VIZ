@@ -47,7 +47,7 @@ def valid():
         "data_schemas": {
             "A": {
                 "ui_label": "A", "description": "One row per sample.",
-                "source": {"type": "local_tsv", "path": "assets/test_data/a.tsv"},
+                "source": {"type": "local_tsv"},
                 "null_values": [], "strip": True,
                 "completion": {"marker": "not_in_original_data", "meaning": "no result for this entity"},
                 "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
@@ -55,7 +55,7 @@ def valid():
             },
             "B": {
                 "ui_label": "B", "description": "One row per sample.",
-                "source": {"type": "local_tsv", "path": "assets/test_data/b.tsv"},
+                "source": {"type": "local_tsv"},
                 "null_values": ["NA"], "strip": False,
                 "completion": {"marker": "b_not_in_original_data", "meaning": "no result for this entity"},
                 "input_fields": {"id": {"type": "String", "is_entity_id": True}, "w": {"type": "Int64"}},
@@ -159,7 +159,7 @@ CASES = [
     ("S04", "A", lambda r: r["data_schemas"]["A"].pop("description"), "run"),
     ("S05", "E", lambda r: r["data_schemas"]["A"].pop("source"), "run"),
     ("S05", "E", lambda r: r["data_schemas"]["A"]["source"].update(type="remote"), "run"),
-    ("S05", "E", lambda r: r["data_schemas"]["A"]["source"].pop("path"), "run"),
+    ("S05", "E", lambda r: r["data_schemas"]["A"]["source"].update(path="assets/test_data/a.tsv"), "run"),      # W5 (D-0967): a recipe names no data file
     ("S06", "E", lambda r: r["data_schemas"]["A"].update(tier1=[]), "run"),
     ("S06", "E", lambda r: r["data_schemas"]["A"].update(tier1=[{"action": "x"}]), "run"),
     ("S06", "E", lambda r: r["data_schemas"]["A"].pop("tier1"), "run"),
@@ -268,8 +268,6 @@ CASES = [
     ("PD02", "E", lambda r: r.update(plot_defaults={"optimisation": {"auto_axis_text": True}}), "run"),
     ("CM01", "E", lambda r: r["data_schemas"]["A"].update(comment=3), "run"),
     ("CM01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(comment=["x"]), "run"),
-    ("PA01", "E", lambda r: r["data_schemas"]["A"]["source"].update(path="/etc/passwd"), "run"),
-    ("PA01", "E", lambda r: r["data_schemas"]["A"]["source"].update(path="../x.tsv"), "run"),
 ]
 
 
@@ -404,13 +402,15 @@ def test_a_wrong_form_names_the_old_action_replacement():
 
 # ---- paths (PA02), the recipe graph (J08), the gallery profile, the set -----------------------------------------
 
-def test_a_development_path_outside_the_allowed_roots_is_refused(tmp_path):
-    (tmp_path / "assets" / "test_data").mkdir(parents=True)
-    (tmp_path / "elsewhere").mkdir()
+def test_a_recipe_that_names_a_data_file_is_refused_with_a_plain_line_and_one_without_passes():
+    """W5 (D-0967, D-1022): the source says how a file is read (its type); the file itself is named in the example-data file of the template. The path
+    checks PA01 and PA02 apply to that file (`utils.example_data`, test_example_data.py), never to a recipe."""
     raw = valid()
-    assert check(raw, roots=[tmp_path / "assets" / "test_data"], base=tmp_path).problems == []
-    raw["data_schemas"]["A"]["source"]["path"] = "elsewhere/a.tsv"
-    assert "PA02" in check(raw, roots=[tmp_path / "assets" / "test_data"], base=tmp_path).codes()
+    assert check(raw).problems == []
+    raw["data_schemas"]["A"]["source"]["path"] = "assets/test_data/a.tsv"
+    (s05,) = [p for p in check(raw).problems if p.code == "S05"]
+    assert s05.path == "data_schemas.A.source.path" and "names no data file" in s05.message and "example-data file" in s05.fix
+    assert [p.code for p in check(raw).problems] == ["S05"]      # one line, not a second "unknown key" for the same path
 
 
 class Graph:
@@ -545,13 +545,33 @@ def test_the_gallery_profile_refuses_audit_of():
     assert found and found[0].path == "info.audit_of" and found[0].fix
 
 
+@pytest.mark.parametrize("key", ["ui_label", "description", "contact", "submission_date", "source_url"])
+@pytest.mark.parametrize("how", ["missing", "blank"])
+def test_gallery_info_field_is_required_one_message_each(key, how):
+    raw = gallery_recipe()
+    assert "GP08" not in [p.code for p in check(raw, profile="gallery").problems]
+    if how == "missing":
+        raw["info"].pop(key)
+    else:
+        raw["info"][key] = "   "
+    found = [p.path for p in check(raw, profile="gallery").problems if p.code == "GP08"]
+    assert found == [f"info.{key}"]
+
+
+def test_info_fields_are_not_required_outside_the_gallery_profile():
+    raw = gallery_recipe()
+    raw["info"].pop("source_url")
+    assert "GP08" not in [p.code for p in check(raw, profile="run").problems]
+
+
 def gallery_recipe():
     raw = valid()
     raw["id"] = "bar_simple"
     raw["joins"] = {}
     del raw["data_schemas"]["B"]
-    raw["data_schemas"]["A"]["source"]["path"] = "./assets/gallery_data/bar_simple/example_data.tsv"
     raw["analysis_groups"]["g"]["plots"]["p"]["target_dataset"] = "A"
+    raw["info"].update(ui_label="Bar", description="A bar chart.", contact="https://github.com/evezeyl/SPARMVET_VIZ/issues",
+                       submission_date="2026-04-10", source_url="https://r-graph-gallery.com/barplot.html")
     raw["analysis_groups"]["g"]["plots"]["p"]["taxonomy"] = {
         "family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Simple", "show": "ranking", "sample_size": "any"}
     return raw
@@ -567,7 +587,6 @@ def test_a_good_gallery_example_passes_the_gallery_profile():
     ("GP02", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["taxonomy"].pop("show")),
     ("GP03", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["taxonomy"].update(family="Nonsense")),
     ("GP04", lambda r: r.update(id="other")),
-    ("GP06", lambda r: r["data_schemas"]["A"]["source"].update(path="./assets/test_data/a.tsv")),
 ])
 def test_each_gallery_rule_is_found(code, change):
     raw = gallery_recipe()

@@ -34,7 +34,7 @@ PANEL_REGISTRY: dict[str, dict] = {
     },
     "data_analysis_recipe_choice": {
         "gate_flag": "data_analysis_recipe_selector_visible",
-        "label": "Data analysis recipe Choice",
+        "label": "Data analysis templates",
     },
     "filters": {
         "gate_flag": "interactivity_enabled",
@@ -59,6 +59,10 @@ PANEL_REGISTRY: dict[str, dict] = {
     "blueprint_agent_chat": {
         "gate_flag": "blueprint_agent_enabled",
         "label": "Blueprint Agent",
+    },
+    "gallery_info": {
+        "gate_flag": "gallery_enabled",
+        "label": "Info",
     },
     "gallery_main": {
         "gate_flag": "gallery_enabled",

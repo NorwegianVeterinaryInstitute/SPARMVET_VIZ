@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 from utils.action_names import SELECT
+from utils.example_data import is_example_data_file
 from utils.recipe_migration import MigrationReport, _content_end
 
 # @deps
@@ -189,7 +190,7 @@ def _still_included(fragment: Path, recipe: Path, files: _Files) -> bool:
     """True when a file other than the removed keys of this run still names the fragment in an `!include`."""
     name = fragment.relative_to(recipe.parent).as_posix() if fragment.is_relative_to(recipe.parent) else fragment.name
     for yaml_file in recipe.parent.rglob("*.yaml"):
-        if yaml_file == fragment:
+        if yaml_file == fragment or is_example_data_file(yaml_file):      # `<id>.data.yaml` is no recipe and includes nothing (D-1022)
             continue
         text = files.original.get(yaml_file)
         if text is None:

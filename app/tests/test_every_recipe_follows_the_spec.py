@@ -1,4 +1,4 @@
-"""One test walks every recipe that ships (pipelines, retest, templates, the folders the deployments name, the
+"""One test walks every recipe that ships (testing/recipes and its retest folder, the folders the deployments name, the
 Gallery examples) against the checker. The rules are read from the one place the checker uses; this file holds no copy of them.
 
 What it guarantees: a recipe, fragment or Gallery example added to any recipe folder is checked without anyone editing this
@@ -17,6 +17,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_every_recipe_follo
 import shutil
 from pathlib import Path
 
+from app.tests.example_data_templates import has_example_data
 import pytest
 import yaml
 
@@ -30,12 +31,11 @@ from utils.recipe_check import check_recipe_set
 from utils.recipe_loader import check_recipe_file, load_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_ROOT = ROOT / "config" / "data_analysis_recipes"
-DEPLOYMENTS = ROOT / "config" / "deployment"
+RECIPES_ROOT = ROOT / "testing" / "recipes"
+# the deployment files that ship: the templates and the Posit Connect one, and the testing ones (local, demo, retest, pipeline_test)
+DEPLOYMENTS = (ROOT / "config" / "deployment", ROOT / "testing" / "deployments")
 GALLERY = ROOT / "assets" / "gallery_data"
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
-# The raw data folder of the development deployment: the folder the data check reads for recipes no deployment names.
-DEFAULT_RAW = ROOT / yaml.safe_load((DEPLOYMENTS / "local" / "local.yaml").read_text())["locations"]["raw_data"]
 
 CHECKS = ("not_empty", "recipe_check", "validate", "data_check")
 
@@ -56,7 +56,7 @@ def rel(path: Path) -> str:
 
 # -- discovery: nothing here names a recipe, a folder or a rule of the checker ---------------------------------------------
 
-def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
+def deployment_recipe_folders(deployments: tuple = DEPLOYMENTS):
     """(folders that exist, deployment files whose folder is a documented placeholder).
 
     The folder is read the way the connector reads it: `locations.data_analysis_recipes`, under `project_root` when the path is
@@ -64,7 +64,7 @@ def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
     (it contains PLACEHOLDER or starts with PATH_TO, as the two template deployments write it); any other missing folder is
     returned in `missing` and fails the test."""
     found, placeholders, missing = [], [], []
-    for deployment in sorted(deployments.rglob("*.yaml")):
+    for deployment in sorted(p for folder in deployments for p in folder.rglob("*.yaml")):
         data = yaml.safe_load(deployment.read_text()) or {}
         name = (data.get("locations") or {}).get("data_analysis_recipes")
         if not name:
@@ -82,9 +82,9 @@ def deployment_recipe_folders(deployments: Path = DEPLOYMENTS):
     return found, placeholders, missing
 
 
-def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: Path = DEPLOYMENTS):
+def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: tuple = DEPLOYMENTS):
     """Every folder that holds recipes: each folder directly in the recipes folder (the folder itself when it holds recipes), and each folder a deployment names."""
-    folders = {d.resolve() for d in recipes_root.iterdir() if d.is_dir()}
+    folders = {d.resolve() for d in recipes_root.iterdir() if d.is_dir() and find_data_analysis_recipes(d)}
     if find_data_analysis_recipes(recipes_root):
         folders.add(recipes_root.resolve())
     folders |= {folder for _, folder in deployment_recipe_folders(deployments)[0]}
@@ -93,8 +93,9 @@ def recipe_folders(recipes_root: Path = RECIPES_ROOT, deployments: Path = DEPLOY
 
 def fragment_files(folder: Path):
     """The YAML files below a recipe folder's own level (the included fragments); the recipes are the ones directly in it."""
+    from utils.example_data import is_example_data_file
     top = set(find_data_analysis_recipes(folder))
-    return sorted(p for p in Path(folder).rglob("*.yaml") if p not in top)
+    return sorted(p for p in Path(folder).rglob("*.yaml") if p not in top and not is_example_data_file(p))      # an example-data file (D-1022) is neither
 
 
 def discovery_problems(folder: Path):
@@ -156,7 +157,7 @@ def run_check(check: str, path: Path):
     if check == "validate":
         return [str(p) for p in validate_data_analysis_recipe(path)]
     if check == "data_check":
-        return [str(p) for p in validate_data_analysis_recipe_data(path, DEFAULT_RAW)]
+        return [str(p) for p in validate_data_analysis_recipe_data(path)]
     raise ValueError(check)
 
 
@@ -171,7 +172,7 @@ def excuse_verdict(errors, excused: bool):
 
 FOLDERS = recipe_folders()
 RECIPE_FILES = [p for folder in FOLDERS for p in find_data_analysis_recipes(folder)]
-CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS]
+CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS if check != "data_check" or has_example_data(p)]      # a template with no example data names no data to check (D-1022)
 REFUSALS = declared_refusals()
 GALLERY_RECIPES = sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
 
@@ -218,7 +219,7 @@ def test_a_plot_id_is_unique_over_the_recipes_of_a_deployment_folder(folder):
 
 def test_a_plot_id_is_unique_over_every_recipe_folder_shipped_together():
     """A recipe copied from one folder into another (a template into a deployment) must not clash: all the folders under the recipes folder are checked as one set."""
-    errors = set_check_problems([p for folder in sorted(d for d in RECIPES_ROOT.iterdir() if d.is_dir()) for p in find_data_analysis_recipes(folder)])
+    errors = set_check_problems([p for folder in sorted(d for d in [RECIPES_ROOT, *RECIPES_ROOT.iterdir()] if d.is_dir()) for p in find_data_analysis_recipes(folder)])
     assert errors == [], "\n".join(errors)
 
 
@@ -238,11 +239,10 @@ def test_each_gallery_example_has_no_error_in_the_gallery_profile(path):
 
 
 def _as_the_app_runs_it(path: Path, work: Path) -> Path:
-    """A Gallery recipe as the app opens it: a copy named <example id>.yaml (the id of an example is its folder name, GP04; `gallery_examples._build` does the same)."""
-    work.mkdir(parents=True, exist_ok=True)
-    target = work / f"{path.parent.name}.yaml"
-    shutil.copyfile(path, target)
-    return target
+    """A Gallery recipe as the app opens it: a copy named <example id>.yaml (the id of an example is its folder name, GP04) with its example-data file listing the
+    bundle's example_data.tsv (W5: the recipe names no data file), by the very function `gallery_examples._build` uses."""
+    from app.modules.gallery_examples import stage_example
+    return stage_example(path.parent, work)[0]
 
 
 def gallery_errors(path: Path, check: str, work: Path):
@@ -298,7 +298,7 @@ def test_beeswarm_sina_is_accepted_and_listed():
 
 def _copy_pipelines(tmp_path: Path) -> Path:
     work = tmp_path / "pipelines"
-    shutil.copytree(ROOT / "config/data_analysis_recipes/pipelines", work)
+    shutil.copytree(ROOT / "testing/recipes", work)
     return work
 
 

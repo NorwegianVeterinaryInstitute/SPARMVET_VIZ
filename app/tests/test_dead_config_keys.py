@@ -26,7 +26,7 @@ def _load(path):
 
 
 FEATURE_FILES = sorted((REPO / "config" / "app_features").glob("*.yaml"))
-DEPLOYMENT_FILES = sorted((REPO / "config" / "deployment").glob("*/*.yaml"))
+DEPLOYMENT_FILES = sorted([*(REPO / "config" / "deployment").glob("*/*.yaml"), *(REPO / "testing" / "deployments").glob("*.yaml")])
 
 
 def test_files_were_found():

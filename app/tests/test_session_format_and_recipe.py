@@ -81,7 +81,7 @@ def test_both_writers_write_the_number_and_no_view_value(sm, tmp_path):
     """MUTATION F4 fails here."""
     _register(sm, tmp_path)
     t = sm.write_t3_ghost(KEY, audit_steps=[])
-    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 8
+    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 10
     raw = json.loads(t.read_text())
     assert raw["schema_version"] == SESSION_FORMAT_VERSION
     assert "tier_toggle" not in raw and "tier_toggle" not in sm.list_t3_ghosts(KEY)[0]
@@ -140,7 +140,7 @@ def test_a_folder_of_the_key_named_sessions_is_listed_as_refused_and_never_found
     _put(sm, old, "assembly.json", {"session_key": old, "data_analysis_recipe_id": "tiny", "schema_version": 6})
     (listed,) = sm.list_all_sessions()
     assert listed["session_id"] == old and listed["legacy_problem"].endswith(OLDER)
-    made = sm.ensure_register("tiny", "a" * 64, data_files(tmp_path / "data"))
+    made = sm.ensure_register("tiny", data_files(tmp_path / "data"))
     assert made["session_id"] != old and (sm.root / old / "assembly.json").exists(), "the old folder is left as it is"
 
 
@@ -179,7 +179,7 @@ def test_a_refused_record_is_never_written_over_silently(sm, tmp_path, name, ver
     path = _put(sm, KEY, "session.json", _assembly(tmp_path, version=version))
     before = path.read_bytes()
     with pytest.raises(LegacySessionError) as exc:
-        sm.ensure_register("tiny", "a" * 64, data_files(tmp_path / "data"), prefer=KEY)
+        sm.ensure_register("tiny", data_files(tmp_path / "data"), prefer=KEY)
     assert text in str(exc.value)
     assert path.read_bytes() == before
 
@@ -265,14 +265,15 @@ def test_no_open_recipe_refuses_too_and_applies_nothing(tmp_path, monkeypatch):
     assert _state(screen) == before
 
 
-# D-0317 (b): the same recipe id with another content hash is NOT covered: today's warning, then the restore
-def test_the_same_recipe_with_another_content_hash_keeps_the_warning_and_restores(tmp_path, monkeypatch):
+# D-0317 (b): the same recipe id with another content hash is NOT covered. W2: a view runs the session's own flat copy of its template (`test_session_copy_restore.py`), never compared
+# with the template on disk; this scene has no orchestrator: the Restore goes through and says nothing about a recipe version
+def test_the_same_recipe_with_another_content_hash_restores_when_there_is_no_recipe_to_compare_with(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _save_step(screen.manager)
     with reactive.isolate():
         screen.home_state.set({**screen.home_state.get(), "data_analysis_recipe_sha256": "e" * 64})
     screen.run("_handle_session_actions")
-    assert any("different data analysis recipe version" in w for w in screen.texts("warning")), screen.notes
+    assert screen.texts("warning") == [] and not [m for m in screen.texts() if "recipe" in m and "version" in m], screen.notes
     assert screen.texts("error") == []
     assert _state(screen)["audit_pipeline"]
 
@@ -346,7 +347,7 @@ def test_a_damaged_record_of_the_open_session_is_told_not_written_over(sm, tmp_p
     path = sm.session_dir(KEY) / "session.json"
     path.write_text(json.dumps(value))
     with pytest.raises(ValueError, match="is not a session file"):
-        sm.ensure_register("tiny", "a" * 64, data_files(tmp_path / "data"), prefer=KEY)
+        sm.ensure_register("tiny", data_files(tmp_path / "data"), prefer=KEY)
     assert json.loads(path.read_text()) == value
 
 
@@ -354,5 +355,5 @@ def test_a_truncated_record_of_the_open_session_is_told_not_written_over(sm, tmp
     path = sm.session_dir(KEY) / "session.json"
     path.write_text("{ truncated")
     with pytest.raises(ValueError):
-        sm.ensure_register("tiny", "a" * 64, data_files(tmp_path / "data"), prefer=KEY)
+        sm.ensure_register("tiny", data_files(tmp_path / "data"), prefer=KEY)
     assert path.read_text() == "{ truncated"

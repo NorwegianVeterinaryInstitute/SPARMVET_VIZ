@@ -55,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def tables(tmp_path_factory):
     """The rows and the columns of the tables the test looks at, from the engine's own tables (computed here, not typed in)."""
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("shown")
     out = {}
     for name in ("ResFinder", "MLST", "Quality_metrics"):

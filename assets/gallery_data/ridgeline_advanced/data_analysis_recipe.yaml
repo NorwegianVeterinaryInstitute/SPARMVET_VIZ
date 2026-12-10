@@ -8,12 +8,14 @@ info:
     Draws one density curve for each group in its own panel, stacked vertically. The panels do not overlap, so this
     is not a ridgeline plot.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/ridgeline-plot.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 200 rows and 3 columns (id, species, growth_index).
-    source: {type: local_tsv, path: ./assets/gallery_data/ridgeline_advanced/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

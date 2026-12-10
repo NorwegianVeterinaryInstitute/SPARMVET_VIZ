@@ -18,7 +18,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_ANALYSIS_RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
 DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy"]
 BUILDS = 4  # a random order differs between builds
 
@@ -33,7 +33,7 @@ def build_all(data_analysis_recipe: str, workdir: Path) -> dict[str, list[pl.Dat
         shutil.rmtree(anchors, ignore_errors=True)
         anchors.mkdir(parents=True)
         # source.path of the data analysis recipes is relative to the data_analysis_recipe root
-        orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR, ROOT / "assets" / "test_data")
+        orchestrator = DataOrchestrator(DATA_ANALYSIS_RECIPES_DIR)
         keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe)
         for collection in collections:
             lf = orchestrator.materialize_tier1(data_analysis_recipe, collection, anchors / f"{collection}.parquet", keys=keys)

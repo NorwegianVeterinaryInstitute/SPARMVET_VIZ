@@ -27,7 +27,7 @@ Modes:
                 is the same. A plot stored as unstable is reported "unstable, not compared" and does not fail the check.
 
 Run from the root of the checkout that holds this script (the data path of a recipe is relative to it). Defaults: recipe
-folders are the four folders of `config/data_analysis_recipes` and `app/tests/equality/recipes`; data root `assets/test_data`.
+folders are `testing/recipes`, its `retest` folder and `app/tests/equality/recipes`; data root `testing/data`.
 
 Which code draws: the shared `.venv` has editable installs of the libraries that point at the MAIN folder. With a plain
 `PYTHONPATH=.` only `app/` and `assets/` come from this checkout and `libs/` comes from the main folder, so after a change in
@@ -39,7 +39,7 @@ python of the shared `.venv`, here the one of the main folder):
 
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --check DIR
 
-Why `PYTHONHASHSEED=0` (a known defect, found 2026-11-18): the plot `complex_template::Overview::gene_presence_by_country`
+Why `PYTHONHASHSEED=0` (a known defect, found 2026-11-18): the plot `Overview::gene_presence_by_country` of the former recipe `complex_template` (removed, D-0876)
 (a stacked bar with a missing-value group) is drawn with the missing-value group at the bottom of a stack or at the top
 depending on Python's hash seed (the table and the data frame given to the plot are identical; verified: seed 4 differs, seeds
 0, 1, 2, 3, 5 are the same). It is in the drawing step, not in this tool. Until it is decided what to do, the documented command
@@ -49,7 +49,7 @@ a check made with another seed says so. A random seed (variable not set) gives a
 Examples (the prefix is the same for every mode):
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write tmpAI/pictures_before
   PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --check tmpAI/pictures_before --out tmpAI/pictures_check
-  PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write /tmp/p --recipe-dir config/data_analysis_recipes/retest
+  PYTHONHASHSEED=0 PYTHONPATH=".:$(ls -d libs/*/src | paste -sd:)" $PY assets/scripts/recipe_pictures.py --write /tmp/p --recipe-dir testing/recipes/retest
 
 # @deps
 # provides: script:recipe_pictures
@@ -76,12 +76,11 @@ import yaml
 from PIL import Image
 
 DEFAULT_RECIPE_DIRS = [
-    "config/data_analysis_recipes/pipelines",
-    "config/data_analysis_recipes/templates",
-    "config/data_analysis_recipes/retest",
+    "testing/recipes",
+    "testing/recipes/retest",
     "app/tests/equality/recipes",
 ]
-DEFAULT_DATA_ROOT = "assets/test_data"
+DEFAULT_DATA_BASE = "."      # W5: the data files are listed in the example-data file of each recipe, relative to the project root (D-0967, D-1022)
 DEFAULT_PALETTES = "config/palettes.yaml"
 DEFAULT_SIZE = {"width": 8, "height": 5, "dpi": 120}
 MANIFEST = "manifest.json"
@@ -162,6 +161,7 @@ def seed_note(stored_seed: Optional[str], now_seed: str) -> str:
 
 def discover(recipe_dirs: List[Path]) -> tuple[list, list]:
     """Recipes the way the app finds them: `*.yaml` directly inside a folder. Returns (recipes, skipped)."""
+    from utils.example_data import is_example_data_file
     recipes, skipped = [], []
     seen: dict = {}
     for folder in recipe_dirs:
@@ -171,6 +171,8 @@ def discover(recipe_dirs: List[Path]) -> tuple[list, list]:
         for entry in sorted(folder.iterdir()):
             if entry.is_dir():
                 skipped.append({"path": str(entry), "reason": "sub-folder: holds the fragments and plot files of a recipe, not recipes"})
+            elif is_example_data_file(entry):
+                skipped.append({"path": str(entry), "reason": "the example-data file of a recipe (it lists its data files), not a recipe"})
             elif entry.suffix == ".yaml":
                 if entry.stem in seen:
                     skipped.append({"path": str(entry), "reason": f"same recipe id as {seen[entry.stem]}; one id names one recipe"})
@@ -182,13 +184,13 @@ def discover(recipe_dirs: List[Path]) -> tuple[list, list]:
     return recipes, skipped
 
 
-def gate_problems(path: Path, data_root: Path) -> List[str]:
+def gate_problems(path: Path, data_base: Path) -> List[str]:
     """The two checks of HOME's load gate: structure, then the data against the declared contract."""
     from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
     problems = validate_data_analysis_recipe(path)
     if not problems:
         try:
-            problems = validate_data_analysis_recipe_data(path, data_root)
+            problems = validate_data_analysis_recipe_data(path, example_base=data_base)
         except Exception as error:  # noqa: BLE001
             problems = [f"data-vs-contract check could not run: {short(error)}"]
     return [str(p) for p in problems]
@@ -232,7 +234,7 @@ def differing_pixels(a: np.ndarray, b: np.ndarray) -> int:
     return int((np.abs(a - b).sum(axis=2) > 0).sum())
 
 
-def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[dict], out: Path, size: dict, repeat: int) -> list:
+def draw_recipe(recipe_id: str, path: Path, data_base: Path, palettes: Optional[dict], out: Path, size: dict, repeat: int) -> list:
     """Draw every plot of one recipe. Returns the records (one per plot; one for the recipe if it cannot be drawn at all)."""
     import matplotlib
     matplotlib.use("Agg")
@@ -245,7 +247,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
     def failure(group: str, plot: str, status: str, error: str) -> dict:
         return {"key": plot_key(recipe_id, group, plot), "recipe": recipe_id, "group": group, "plot": plot, "status": status, "error": error}
 
-    problems = gate_problems(path, data_root)
+    problems = gate_problems(path, data_base)
     if problems:
         return [failure("", "", "rejected", " | ".join(problems)[:1500])]
     work = Path(tempfile.mkdtemp(prefix="recipe_pictures_"))
@@ -254,7 +256,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 raw = ConfigManager(str(path)).raw_config
-                orchestrator = DataOrchestrator(path.parent, data_root)
+                orchestrator = DataOrchestrator(path.parent, example_base=data_base)
                 keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
         except BaseException as error:  # noqa: BLE001 - a recipe that cannot load is part of the record
             return [failure("", "", "error", "load: " + short(error))]
@@ -305,7 +307,7 @@ def draw_recipe(recipe_id: str, path: Path, data_root: Path, palettes: Optional[
         shutil.rmtree(work, ignore_errors=True)
 
 
-def draw_all(recipe_dirs: List[Path], data_root: Path, palettes: Optional[dict], out: Path, size: dict, repeat: int, only: Optional[List[str]] = None) -> dict:
+def draw_all(recipe_dirs: List[Path], data_base: Path, palettes: Optional[dict], out: Path, size: dict, repeat: int, only: Optional[List[str]] = None) -> dict:
     """Draw everything; returns the manifest (not yet written)."""
     out.mkdir(parents=True, exist_ok=True)
     recipes, skipped = discover(recipe_dirs)
@@ -313,7 +315,7 @@ def draw_all(recipe_dirs: List[Path], data_root: Path, palettes: Optional[dict],
     for recipe_id, path in recipes:
         if only and recipe_id not in only:
             continue
-        records += draw_recipe(recipe_id, path, data_root, palettes, out, size, repeat)
+        records += draw_recipe(recipe_id, path, data_base, palettes, out, size, repeat)
     return {"size": size, "repeat": repeat, "recipe_dirs": [str(d) for d in recipe_dirs], "skipped": skipped,
             "libraries": library_origins(), "python_hash_seed": hash_seed(), "plots": sorted(records, key=lambda r: r["key"])}
 
@@ -395,7 +397,8 @@ def main(argv=None) -> int:
     mode.add_argument("--write", metavar="DIR", help="draw all plots into DIR and write DIR/manifest.json")
     mode.add_argument("--check", metavar="DIR", help="draw again and compare with the pictures stored in DIR")
     parser.add_argument("--recipe-dir", action="append", metavar="DIR", help="a folder with recipes (*.yaml directly inside); repeat for several (default: the five folders named above)")
-    parser.add_argument("--data-root", default=DEFAULT_DATA_ROOT, help=f"data folder given to the orchestrator (default: {DEFAULT_DATA_ROOT})")
+    parser.add_argument("--data-base", default=DEFAULT_DATA_BASE, help="the folder the paths of the example-data files (<recipe id>.data.yaml) are relative to "
+                        "(default: the project root, the current folder); a recipe names no data file (W5)")
     parser.add_argument("--palettes", default=DEFAULT_PALETTES, help=f"deployment palette file, as the app reads it (default: {DEFAULT_PALETTES})")
     parser.add_argument("--only", nargs="+", metavar="ID", help="only these recipe ids")
     parser.add_argument("--repeat", type=int, default=2, help="draws per plot in --write; two draws that differ mark the plot unstable (default: 2)")
@@ -419,7 +422,7 @@ def main(argv=None) -> int:
     size = dict(DEFAULT_SIZE)
     if args.write:
         out = Path(args.write)
-        manifest = draw_all(recipe_dirs, Path(args.data_root), palettes, out, size, max(1, args.repeat), args.only)
+        manifest = draw_all(recipe_dirs, Path(args.data_base), palettes, out, size, max(1, args.repeat), args.only)
         (out / MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         counts: dict = {}
         for record in manifest["plots"]:
@@ -443,7 +446,7 @@ def main(argv=None) -> int:
     print(seed_note(stored.get("python_hash_seed"), hash_seed()))
     out = Path(args.out)
     now_dir = out / "now"
-    now = draw_all(recipe_dirs, Path(args.data_root), palettes, now_dir, stored.get("size", size), 1, args.only)
+    now = draw_all(recipe_dirs, Path(args.data_base), palettes, now_dir, stored.get("size", size), 1, args.only)
     if args.only:
         stored["plots"] = [r for r in stored["plots"] if r["recipe"] in args.only]
     result = compare(stored, now, stored_dir, now_dir, out / "differences")

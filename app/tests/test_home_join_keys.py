@@ -25,7 +25,7 @@ from app.modules.session_manager import extract_primary_keys
 from app.tests.test_audit_join_key_drops import _nodes_of, _trial_of_drop
 from utils import key_drop
 
-DEMO = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 
 def demo_raw() -> dict:
@@ -65,7 +65,7 @@ def test_the_trial_asks_the_rule_with_the_place_of_the_open_plot_and_follows_its
     def answer(self, place, columns):
         asked.append((place, list(columns)))
         return "STAND-IN refusal"
-    monkeypatch.setattr(key_drop.DropGate, "problem", answer)
+    monkeypatch.setattr(key_drop.DropGate, "plain_refusal", answer)
     world = drop(monkeypatch, ["year", "source"])
     assert asked == [(PLACE, ["sample_id", "Gene_name", "VF_gene"])]
     assert _nodes_of(world) == [] and world.notes[-1] == "STAND-IN refusal Nothing was tried."

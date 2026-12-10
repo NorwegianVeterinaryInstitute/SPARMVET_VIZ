@@ -1,7 +1,7 @@
 # engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
 """
 @deps
-provides: function:short_engine_text, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:failure_kind, constant:RECIPE_FAULT_TYPES, constant:MACHINE_ERRNOS
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:failure_kind, constant:RECIPE_FAULT_TYPES, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/formula_check.py (FormulaError), libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/plot_text_check.py (FacetTextError), libs/utils/src/utils/signature_params.py (ParameterReadError), libs/utils/src/utils/recipe_graph.py (RecipeGraphError), libs/utils/src/utils/audit_copy.py (AuditCopyError), libs/viz_factory/src/viz_factory/parameters.py (ComponentParameterError), polars
 consumed_by: app/modules/orchestrator.py, app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix)
@@ -38,15 +38,19 @@ from viz_factory.parameters import ComponentParameterError
 _PLAN_MARKERS = ("Resolved plan until failure", "Error originated just after this operation", "This error occurred with the following context")
 
 
-def short_engine_text(error: BaseException, limit: int = 400) -> str:
-    """The engine's own sentence without its plan, one line, at most `limit` characters."""
-    text = str(error)
+def engine_text_without_plan(text: str, limit: int = 400) -> str:
+    """The engine's own sentence in a text, without its plan, one line, at most `limit` characters."""
     for marker in _PLAN_MARKERS:
         at = text.find(marker)
         if at >= 0:
             text = text[:at]
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit].rstrip() + " ..."
+
+
+def short_engine_text(error: BaseException, limit: int = 400) -> str:
+    """The engine's own sentence without its plan, one line, at most `limit` characters."""
+    return engine_text_without_plan(str(error), limit)
 
 
 def computed_failure(lf: pl.LazyFrame) -> Optional[BaseException]:

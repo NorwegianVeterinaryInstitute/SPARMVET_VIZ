@@ -31,6 +31,8 @@ from pathlib import Path
 
 import yaml
 
+from utils.example_data import is_example_data_file
+
 # ---------------------------------------------------------------------------
 # !include passthrough — local Loader/Dumper subclass (mirrors app_features_validator.py)
 # ---------------------------------------------------------------------------
@@ -255,7 +257,7 @@ def _find_plot_yamls(roots: list[Path]) -> list[Path]:
         if root.is_file():
             found.append(root)
         else:
-            found.extend(sorted(root.rglob("*.yaml")))
+            found.extend(sorted(q for q in root.rglob("*.yaml") if not is_example_data_file(q)))      # `<id>.data.yaml` is no recipe (D-1022)
     return found
 
 

@@ -29,7 +29,7 @@ Run it with `PYTHONPATH=.` from the project root (the catalogs are read from the
 Examples (from the project root):
   PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \\
       --data_dir assets/test_data/my_data --primary_key_data sample_id \\
-      --out_file config/data_analysis_recipes/pipelines/my_recipe.yaml
+      --out_file testing/recipes/my_recipe.yaml
   PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \\
       --data_files assets/test_data/a.tsv assets/test_data/b.tsv --metadata_file assets/test_data/meta.tsv \\
       --primary_key_data sample_id --primary_key_metadata sample_id --out_file tmpAI/scaffold/my_recipe.yaml
@@ -52,6 +52,7 @@ import polars as pl
 
 from utils.polars_types import text_dtype_names
 from utils.recipe_check import check_recipe
+from utils.example_data import example_data_file_of
 from utils.recipe_factory import Include, minimal_plot, minimal_recipe, minimal_schema, write_fragment, write_recipe
 
 METADATA_ID = "metadata_schema"
@@ -79,12 +80,21 @@ def table_id_of(path: Path) -> str:
 
 
 def project_path(path: Path) -> str:
-    """The path of a data file relative to the project root (the folder the script is run from)."""
+    """The path of a data file relative to the project root (the folder the script is run from), as the example-data file of the recipe names it."""
     try:
         return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
     except ValueError:
-        raise Refused(f"{path} is not inside the project ({Path.cwd()}). A recipe names its data by a path relative to "
+        raise Refused(f"{path} is not inside the project ({Path.cwd()}). The example-data file of a recipe names its data by a path relative to "
                       "the project root: copy the file inside the project and run the script from the project root.")
+
+
+def listed_files_of(data_files: Sequence[Path], metadata_file: Optional[Path]) -> Dict[str, str]:
+    """{table id: path relative to the project root} of the files the recipe was made from: its example-data file (`<id>.data.yaml`, D-1022; W5: the
+    recipe names no data file, D-0967)."""
+    listed = {table_id_of(path): project_path(path) for path in data_files}
+    if metadata_file is not None:
+        listed[METADATA_ID] = project_path(metadata_file)
+    return listed
 
 
 def read_table(path: Path) -> pl.DataFrame:
@@ -154,7 +164,7 @@ def build(recipe_id: str, data_files: Sequence[Path], key_columns: Sequence[str]
         fields, key = fields_of(read_table(path), key_columns, path)
         if key is None:
             print(f"Note: none of the key columns {list(key_columns)} is in {path}; the table {table_id!r} is written without a key.")
-        schemas[table_id] = minimal_schema(project_path(path), fields, label=table_id.replace('_', ' ').capitalize())
+        schemas[table_id] = minimal_schema(fields, label=table_id.replace('_', ' ').capitalize())
         origin[table_id] = path
 
     first_table = next(iter(schemas))
@@ -170,7 +180,7 @@ def build(recipe_id: str, data_files: Sequence[Path], key_columns: Sequence[str]
         fields, key = fields_of(read_table(metadata_file), [metadata_key] if metadata_key else [], metadata_file)
         if metadata_key and key is None:
             print(f"Note: the key column {metadata_key!r} is not in {metadata_file}; the metadata table is written without a key.")
-        metadata = minimal_schema(project_path(metadata_file), fields, label="Metadata", table_id=METADATA_ID)
+        metadata = minimal_schema(fields, label="Metadata", table_id=METADATA_ID)
         # the place of metadata_schema is after the data schemas (the order of the specification)
         recipe = {key_: value for key_, value in recipe.items() if key_ != "analysis_groups"} | {
             METADATA_ID: metadata, "analysis_groups": recipe["analysis_groups"]}
@@ -215,13 +225,14 @@ def create(out_file: Path, data_files: Sequence[Path], key_columns: Sequence[str
         raise Refused("The recipe would not be valid in recipe format 1:\n" + "\n".join(
             "  " + problem.text(out_file.name) for problem in result.errors))
     fragments = split_into_files(recipe, out_file)
-    existing = [path for path in (out_file, *fragments) if path.exists()]
+    existing = [path for path in (out_file, example_data_file_of(out_file), *fragments) if path.exists()]
     if existing:
         raise Refused("These files already exist and are not replaced: " + ", ".join(str(p) for p in existing)
                       + ". Choose another --out_file, or remove them first.")
+    data = listed_files_of(data_files, metadata_file)
     for path, content in fragments.items():
         write_fragment(path, content, comment=WRANGLING_COMMENT if path.name.endswith("_wrangling.yaml") else None)
-    return write_recipe(out_file, recipe)
+    return write_recipe(out_file, recipe, data=data)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

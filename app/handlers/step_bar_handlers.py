@@ -33,14 +33,14 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from shiny import render, ui
+from shiny import reactive, render, ui
 
 from app.modules.audit_try import COUNTING, KIND_FILTER, condition_lines
 from app.modules.step_bar import CONDITION_EDIT_HINT, CONDITION_HINT, KIND_CHOICES, KIND_LABEL, STEP_BAR_LABEL, TRY_BUTTON, drop_words, kind_of_input, try_state
 
 
 def define_step_bar_server(input, output, session, *, in_audit: Callable[[], bool], safe_input, pending_filters, shown_place: Callable[[], Optional[str]],
-                           columns_at):
+                           columns_at, home_visits=None):
     """Register the outputs of the step bar.
 
     Parameters (kwargs):
@@ -49,6 +49,7 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
       pending_filters  reactive.Value[list]: the staged rows (the condition); read by the button's state only
       shown_place()    the place shown (the open plot's node when nothing was shown), or None
       columns_at(p)    the names and types of the table present at place `p` in the AUDITED state, or None
+      home_visits()    the number of returns of HOME from another user space: the bar is drawn again at a return, with the switch as the user left it (HOME-RETURN-STATE)
     """
 
     def _columns_of_shown(place: Optional[str]) -> list:
@@ -66,11 +67,15 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
         """The inside of the bar. Reads the mode and nothing else, so it is drawn when the mode changes and never while the user types or chooses (R4)."""
         if not in_audit():
             return ui.div()
+        if home_visits is not None:
+            home_visits()
+        with reactive.isolate():        # the switch is read here only to draw it as the user left it, never to follow it (R4)
+            kind = kind_of_input(safe_input(input, "step_kind", KIND_FILTER))
         return ui.div(
             ui.output_ui("shown_band_ui"),
             ui.div(
                 ui.tags.span("Step:", class_="spv-stepbar-kind-label", **{"aria-hidden": "true"}),
-                ui.input_radio_buttons("step_kind", label=ui.span(KIND_LABEL, class_="visually-hidden"), choices=KIND_CHOICES, selected=KIND_FILTER, inline=True),
+                ui.input_radio_buttons("step_kind", label=ui.span(KIND_LABEL, class_="visually-hidden"), choices=KIND_CHOICES, selected=kind, inline=True),
                 class_="spv-stepbar-kind",
             ),
             ui.div(ui.output_ui("step_bar_condition_ui"), class_="spv-stepbar-condition"),
@@ -80,7 +85,7 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
             ui.output_ui("trial_panel_ui"),
             class_="spv-stepbar spv-stepbar-inner",
             role="region",
-            **{"aria-label": STEP_BAR_LABEL, "data-kind": KIND_FILTER},
+            **{"aria-label": STEP_BAR_LABEL, "data-kind": kind},
         )
 
     @output

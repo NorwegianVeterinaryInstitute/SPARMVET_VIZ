@@ -121,7 +121,7 @@ the Filters panel and the entire header strip are absent: the plots show the Res
 
 In **Exploration** there is one plot per plot tab, the Result; filters change the table you view only and are
 cleared, with a notice, when that table changes. `t3_sandbox_enabled` gates **Audit mode**: the audited plot,
-the audit steps (Try, then "Add to audit pipeline", one step at a time), the **Compare** switch (the
+the audit steps (Try, then "Confirm and add" at each place, one step at a time), the **Compare** switch (the
 original and the audited plot; it also needs `comparison_mode_enabled`) and the right sidebar Pipeline Audit panel.
 
 ```
@@ -132,7 +132,7 @@ interactivity_enabled: true
 
 t3_sandbox_enabled: true   (together with interactivity_enabled)
   └─ the mode switch "Exploration | Audit"
-  └─ Audit mode: audited plot, Try + "Add to audit pipeline" (the one way to create a step)
+  └─ Audit mode: audited plot, Try + "Confirm and add" at each place (the one way to create a step)
   └─ comparison_mode_enabled: true    → Compare switch (Audit mode only)
   └─ Right sidebar Pipeline Audit panel (audit_stack)
 ```
@@ -154,7 +154,7 @@ The right sidebar (Pipeline Audit) is only meaningful when T3 is accessible. It 
 ```
 interactivity_enabled: true
   └─ Right sidebar visible for ≥ pipeline-exploration-advanced
-       └─ "Add to audit pipeline" gate (a step is never added without a reason)
+       └─ "Confirm and add" gate (a step is never added without a reason)
        └─ a trash button on each step: remove that step (one undo control, no "remove all")
 ```
 
@@ -328,9 +328,9 @@ workspaces:
 The file is loaded at startup by `Bootloader.get_theme_css_path()`, which reads `branding.theme_css` of the deployment file, and injected into the page head via `ui.tags.style()`. To customise styling for a deployment, create a new CSS file with only the differences and point `branding.theme_css` at it — no Python changes are needed.
 
 ```yaml
-# config/deployment/<deployment>.yaml (as in config/deployment/demo/web-demo.yaml)
+# config/deployment/<deployment>.yaml (as in testing/deployments/web-demo.yaml)
 branding:
-  theme_css: "assets/demo/web_demo.css"
+  theme_css: "testing/branding/web_demo.css"
 ```
 
 The base theme (`config/ui/theme.css`) is always available as a reference and fallback.

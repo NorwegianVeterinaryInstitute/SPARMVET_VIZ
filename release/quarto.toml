@@ -1,0 +1,18 @@
+# The one Quarto that every build of the release ships (Eve, 2026-12-07, D-1082): the app renders the export's report.html with it.
+# The archives are the official ones of https://github.com/quarto-dev/quarto-cli/releases ; the SHA-256 below were copied from the
+# release's own `quarto-<version>-checksums.txt` and are checked again when the file is downloaded (a different file stops the build or the start).
+# To move to another Quarto: change the version and the two names and hashes together (the checksums file lists them), then run the build.
+# Not the PyPI package `quarto-cli`: it is only a source package that downloads these same archives when it is installed, without checking a hash.
+
+version = "1.8.27"
+url = "https://github.com/quarto-dev/quarto-cli/releases/download/v{version}/{file}"
+
+[linux]
+file = "quarto-1.8.27-linux-amd64.tar.gz"
+mirror = "quarto-1.8.27-linux-amd64.tar.gz"
+sha256 = "bdf689b5589789a1f21d89c3b83d78ed02a97914dd702e617294f2cc1ea7387d"
+
+[windows]
+file = "quarto-1.8.27-win.zip"
+mirror = "quarto-1.8.27-win.zip"
+sha256 = "b1d69b7abbc4664d438c85709b11170def5010b886a9f91482cb9b55f43cbd08"

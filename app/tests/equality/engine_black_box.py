@@ -19,7 +19,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
 from viz_factory.viz_factory import VizFactory
 
-RAW_DATA = Path("assets/test_data")
+RAW_DATA = Path("testing/data")
 
 
 @dataclass
@@ -42,7 +42,7 @@ def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict
     try:
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             raw = ConfigManager(str(recipes_dir / f"{recipe_id}.yaml")).raw_config
-            orchestrator = DataOrchestrator(recipes_dir, RAW_DATA)
+            orchestrator = DataOrchestrator(recipes_dir)
             keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
             lazy: dict[str, pl.LazyFrame] = {}
             for name in tables:

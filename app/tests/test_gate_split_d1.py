@@ -16,7 +16,7 @@ from app.tests.test_data_analysis_recipe_load_gate import _deployment
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 
 REPO = Path(__file__).resolve().parents[2]
-TINY = REPO / "assets" / "test_data" / "tiny" / "A.tsv"
+TINY = REPO / "testing" / "data" / "tiny" / "A.tsv"
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,7 @@ def data_dir(tmp_path):
 
 def _start(tmp_path, monkeypatch, data_file: Path, **extra):
     dep, root = _deployment(tmp_path, **extra)
-    write_tiny(root / "data_analysis_recipes", tiny_recipe("late", data_path="./" + os.path.relpath(data_file, REPO)))   # recipe paths are relative to the project root
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("late"), data_path="./" + os.path.relpath(data_file, REPO))   # example-data paths are relative to the project root
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     return Bootloader(), root
 
@@ -111,9 +111,9 @@ def test_a_value_that_does_not_take_its_declared_type_is_told_as_a_problem_of_th
     data = data_dir / "A.tsv"
     data.write_text("a\n1\nnot_a_number\n")
     dep, root = _deployment(tmp_path)
-    recipe = tiny_recipe("late", data_path="./" + os.path.relpath(data, REPO))
+    recipe = tiny_recipe("late")
     recipe["data_schemas"]["A"]["input_fields"]["a"]["type"] = "Int64"
-    write_tiny(root / "data_analysis_recipes", recipe)
+    write_tiny(root / "data_analysis_recipes", recipe, data_path="./" + os.path.relpath(data, REPO))
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
     assert "late" in b.available_data_analysis_recipes
@@ -174,7 +174,7 @@ def test_a_repaired_structure_and_missing_data_gives_a_listed_recipe_with_a_miss
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
     assert "late" in b.rejected_data_analysis_recipes
-    write_tiny(folder, tiny_recipe("late", data_path="./" + os.path.relpath(data_dir / "none" / "A.tsv", REPO)))
+    write_tiny(folder, tiny_recipe("late"), data_path="./" + os.path.relpath(data_dir / "none" / "A.tsv", REPO))
     assert b.recheck_changed_data_analysis_recipes() == ["late"]
     assert "late" in b.available_data_analysis_recipes and b.data_status("late").missing
     assert "late" not in b.rejected_data_analysis_recipes
@@ -256,7 +256,7 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
     from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
     dep, root = _deployment(tmp_path)
     folder = root / "data_analysis_recipes"
-    recipe = tiny_recipe("unused_meta", data_path="./" + os.path.relpath(TINY, REPO))
+    recipe = tiny_recipe("unused_meta")
     recipe["metadata_schema"] = copy.deepcopy(recipe["data_schemas"]["A"])
     recipe["metadata_schema"]["completion"] = {"marker": "metadata_not_in_original_data", "meaning": "no metadata for this entity"}
     path = write_tiny(folder, recipe)
@@ -266,3 +266,54 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
     assert any("S11" in text for text in b.rejected_data_analysis_recipes["unused_meta"]["problems"])
     assert not any("S11" in str(p) for p in validate_data_analysis_recipe(path))
     assert any("S11" in str(p) for p in validate_data_analysis_recipe(path, home_gate=True))
+
+
+def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
+    """A (text column a) and B (text columns a and b); with `joined`, a left join J of A with B on a, and the plot reads J."""
+    from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema
+    schemas = {"A": minimal_schema({"a": {"type": "String", "ui_label": "A"}}, label="A"),
+               "B": minimal_schema({"a": {"type": "String", "ui_label": "A"}, "b": {"type": "String", "ui_label": "B"}}, label="B")}
+    for s in schemas.values():
+        s["description"] = "One row per a."
+    joins = {"J": minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["a"], "how": "left", "maintain_order": "left_right"}])} if joined else None
+    plot = minimal_plot("J" if joined else "A", {"x": "a"}, [{"name": "geom_bar", "params": {}}], label="P")
+    plot["description"] = "Count."
+    recipe = minimal_recipe("late", label="Two", schemas=schemas, joins=joins, plots={"p": plot})
+    recipe["info"]["description"] = "Two tables."
+    group = recipe["analysis_groups"].pop("main")
+    group.update({"ui_label": "G", "description": "The one group."})
+    recipe["analysis_groups"] = {"g": group}
+    return recipe
+
+
+def _start_two(tmp_path, monkeypatch, recipe, data_a: Path, data_b: Path):
+    from utils.recipe_factory import write_recipe
+    dep, root = _deployment(tmp_path)
+    rel = lambda p: "./" + os.path.relpath(p, REPO)      # example-data paths are relative to the project root
+    write_recipe(root / "data_analysis_recipes" / "late.yaml", recipe, data={"A": rel(data_a), "B": rel(data_b)})
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    return Bootloader()
+
+
+@pytest.mark.parametrize("joined", [False, True])
+def test_an_empty_table_beside_a_full_one_is_warned_about_by_name_and_refuses_nothing(tmp_path, monkeypatch, data_dir, joined):
+    """D-0745: only the table with no rows is named; the recipe, the other table and a join that reads the empty table stay valid."""
+    a, b_file = data_dir / "A.tsv", data_dir / "B.tsv"
+    a.write_text("a\nx\ny\n")
+    b_file.write_text("a\tb\n")                                      # header, no row
+    b = _start_two(tmp_path, monkeypatch, _two_table_recipe(a, b_file, joined), a, b_file)
+    assert "late" in b.available_data_analysis_recipes
+    status = b.data_status("late")
+    assert status.usable and status.missing == () and status.wrong == ()
+    (warning,) = status.warnings
+    assert "'B'" in warning and "no rows" in warning
+
+
+def test_a_file_with_no_header_and_no_bytes_is_still_refused(tmp_path, monkeypatch, data_dir):
+    """Nothing else changes: a zero-byte file is a wrong file, not an empty table (D-0745 only accepts a header with no rows)."""
+    data = data_dir / "A.tsv"
+    data.write_text("")
+    b, _ = _start(tmp_path, monkeypatch, data)
+    assert "late" in b.available_data_analysis_recipes
+    status = b.data_status("late")
+    assert not status.usable and status.wrong and "empty" in status.wrong[0]

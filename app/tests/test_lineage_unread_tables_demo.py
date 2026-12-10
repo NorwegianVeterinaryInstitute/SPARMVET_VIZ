@@ -32,7 +32,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 DEMO = "1_test_data_ST22_dummy"
 NO_PLOT_READS = ["T1:FastP_with_metadata", "T1:Bracken_with_metadata", "T1:AR1_MLST_Serotype_Virulence"]
 TIERS, WITH_SOURCE = ("T1", "T2", "T3"), ("source", "T1", "T2", "T3")
@@ -40,7 +40,7 @@ TIERS, WITH_SOURCE = ("T1", "T2", "T3"), ("source", "T1", "T2", "T3")
 
 def index_of(recipe_id):
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{recipe_id}.yaml")
     graph = build_graph(loaded.raw)
     return graph, LineageIndex(graph, compose_plan_book(orch, recipe_id, loaded, graph))
@@ -73,7 +73,7 @@ def test_the_sources_no_join_links_are_not_lines_and_are_listed_as_outside_as_be
     assert not {"T1:Quality_metrics", "T1:QA_year_types", "T1:QA_aggregated_no_key"} & set(walk.accounted)
 
 
-@pytest.mark.parametrize("recipe_id", sorted(p.stem for p in RECIPES.glob("*.yaml")))
+@pytest.mark.parametrize("recipe_id", sorted(p.stem for p in RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml")))
 def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_and_declared_key(recipe_id):
     graph, index = index_of(recipe_id)
     keys = sorted({name for table in graph.collections() for name in graph.declared_entity_keys(table)}) or ["sample_id"]      # a recipe that declares no key: the join column all shipped data share
@@ -93,4 +93,4 @@ def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_an
     if recipe_id == DEMO:
         assert walked == 16 and no_plot == 12 * 3                                                        # 16 plots hold sample_id (the three plots that count samples do not); 12 of them reach the 3 joins no plot reads, 4 do not (the plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
     else:
-        assert walked > 0 or recipe_id == "stress_test_master"                                          # that recipe declares a key (`id`) that no plot carries
+        assert walked > 0 or recipe_id in ("stress_test_master", "cgmlst_hamming")                                          # that recipe declares a key (`id`) that no plot carries

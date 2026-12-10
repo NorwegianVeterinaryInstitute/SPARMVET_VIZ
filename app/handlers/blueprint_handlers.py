@@ -83,6 +83,7 @@ from app.modules.blueprint_plot_view import plot_view
 from app.modules.blueprint_tier_refusal import other_tier_refusal
 from app.modules.plot_defaults_form import form_values, merged_plot_defaults, theme_choices
 from app.modules.data_analysis_recipe_validator import (
+    find_data_analysis_recipes,
     validate_data_analysis_recipe,
     checker_advices,
     validate_advice_entries,
@@ -976,11 +977,11 @@ def define_server(input, output, session, *,
         if not blueprint_is_open(input, safe_input):
             return
 
-        config_dir = Path("config/data_analysis_recipes/pipelines")
+        config_dir = Path("testing/recipes")
         if not config_dir.exists():
             config_dir = Path("config")
 
-        all_yamls = sorted(p for p in config_dir.glob("*.yaml") if p.is_file())
+        all_yamls = find_data_analysis_recipes(config_dir)      # the example-data files (`<id>.data.yaml`, D-1022) are not recipes
         # Label by data analysis recipe id (= file name, ADR-092); value stays the path.
         choices = {str(p): p.stem for p in all_yamls}
         ui.update_select("stored_data_analysis_recipe_selector",
@@ -1512,17 +1513,28 @@ def define_server(input, output, session, *,
                 return False, f"Branch would produce invalid YAML: {msg}"
 
             created: list[Path] = []
+            # W5: a branch of a table also lists its data file in the template's example-data file (the plan's `example_data`); the file is put back on a failure
+            listing = plan.get("example_data")
+            listing_before = None
             try:
                 for frag in plan["fragments"]:
                     fp = Path(frag["abs_path"])
                     fp.parent.mkdir(parents=True, exist_ok=True)
                     fp.write_text(frag["content"], encoding="utf-8")
                     created.append(fp)
+                if listing:
+                    listing_before = Path(listing["abs_path"]).read_text(encoding="utf-8")
+                    Path(listing["abs_path"]).write_text(listing["content"], encoding="utf-8")
                 Path(master_path).write_text(plan["new_master_text"], encoding="utf-8")
             except OSError as exc:
                 for fp in created:
                     try:
                         fp.unlink()
+                    except OSError:
+                        pass
+                if listing and listing_before is not None:
+                    try:
+                        Path(listing["abs_path"]).write_text(listing_before, encoding="utf-8")
                     except OSError:
                         pass
                 return False, f"Write failed: {exc}"
@@ -2635,7 +2647,7 @@ def define_server(input, output, session, *,
 
     # ══════════════════════════════════════════════════════════════════════
     # BP-NEW-1 — Create new data analysis recipe from scratch (ADR-082 Q2)
-    # Writes a minimal YAML stub to config/data_analysis_recipes/pipelines/ and
+    # Writes a minimal YAML stub to testing/recipes/ and
     # refreshes the data analysis recipe selector so the user can start editing.
     # ══════════════════════════════════════════════════════════════════════
 
@@ -2656,7 +2668,7 @@ def define_server(input, output, session, *,
                 ui.input_text("bp_new_author", "Author (optional)",
                               placeholder="Your name or team"),
                 ui.tags.small(
-                    "Creates a minimal data analysis recipe stub in config/data_analysis_recipes/pipelines/.",
+                    "Creates a minimal data analysis recipe stub in testing/recipes/.",
                     class_="text-muted d-block mt-1",
                 ),
                 title="Create new data analysis recipe",
@@ -2688,7 +2700,7 @@ def define_server(input, output, session, *,
             )
             return
 
-        config_dir = Path("config/data_analysis_recipes/pipelines")
+        config_dir = Path("testing/recipes")
         config_dir.mkdir(parents=True, exist_ok=True)
         dest = config_dir / f"{slug}.yaml"
         if dest.exists():
@@ -2714,7 +2726,7 @@ def define_server(input, output, session, *,
         ui.modal_remove()
 
         # Refresh the selector and select the new data analysis recipe
-        all_yamls = sorted(config_dir.glob("*.yaml"))
+        all_yamls = find_data_analysis_recipes(config_dir)
         choices = {str(p): p.stem for p in all_yamls}
         ui.update_select("stored_data_analysis_recipe_selector",
                          choices=choices,
@@ -2891,8 +2903,7 @@ def define_server(input, output, session, *,
         # Check 3 — data vs. the declared contract.
         try:
             data_problems = validate_data_analysis_recipe_data(
-                path, bootloader.get_location("raw_data"), data_lookup=bootloader.data_lookup,
-                imports_dir=bootloader.get_imports_dir(),
+                path, imports_dir=bootloader.get_imports_dir(),
             )
         except Exception as e:
             data_problems = []

@@ -64,6 +64,9 @@ def _texts(notes, kind):
 def test_data_source_paths_that_cannot_be_read_are_a_problem_of_the_provenance():
     """MUTATION E1 fails here."""
     class Failing:
+        def recipe_run(self, recipe_id):
+            return None      # the view runs the recipe on disk (S6b)
+
         def get_source_files(self, recipe_id):
             raise OSError("the data folder cannot be listed")
     prov = _prov(Failing())
@@ -75,7 +78,7 @@ def test_data_source_paths_that_cannot_be_read_are_a_problem_of_the_provenance()
 
 def test_data_source_paths_that_can_be_read_are_no_problem():
     """The control."""
-    prov = _prov(SimpleNamespace(get_source_files=lambda recipe_id: {"T": "/data/T.tsv"}))
+    prov = _prov(SimpleNamespace(recipe_run=lambda recipe_id: None, get_source_files=lambda recipe_id: {"T": "/data/T.tsv"}))
     assert prov["data_source_paths"] == {"T": "/data/T.tsv"} and prov["problems"] == []
 
 
@@ -84,7 +87,7 @@ def test_the_generator_shows_the_problems_of_the_provenance(tmp_path, monkeypatc
     real = export_handlers.build_export_provenance
     monkeypatch.setattr(export_handlers, "build_export_provenance",
                         lambda **kw: real(**{**kw, "orchestrator": SimpleNamespace(
-                            get_source_files=mock.Mock(side_effect=OSError("the data folder cannot be listed")))}))
+                            recipe_run=lambda recipe_id: None, get_source_files=mock.Mock(side_effect=OSError("the data folder cannot be listed")))}))
     notes = []
     _bundle(World(tmp_path), notes, monkeypatch)
     warnings = _texts(notes, "warning")
@@ -260,7 +263,7 @@ def test_a_refused_export_shows_only_the_refusal_not_the_notices_of_a_zip_nobody
     then refused because the data changed while a table was built. Only the refusal is shown."""
     real = export_handlers.build_export_provenance
     monkeypatch.setattr(export_handlers, "build_export_provenance",
-                        lambda **kw: real(**{**kw, "orchestrator": SimpleNamespace(get_source_files=mock.Mock(side_effect=OSError("no listing")))}))
+                        lambda **kw: real(**{**kw, "orchestrator": SimpleNamespace(recipe_run=lambda recipe_id: None, get_source_files=mock.Mock(side_effect=OSError("no listing")))}))
 
     def failing(raw, prov, plot_id, ds="", on_problem=None):
         on_problem(RuntimeError("PIL is not installed"))

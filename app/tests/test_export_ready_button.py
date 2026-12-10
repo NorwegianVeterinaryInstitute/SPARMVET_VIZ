@@ -15,7 +15,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from shiny.run import ShinyAppProc
 
 from app.handlers.export_handlers import EXPORT_READY_TEXTS
@@ -86,6 +88,8 @@ def loaded(page: Page, shiny_app: ShinyAppProc):
 @pytest.fixture()
 def clean(loaded):
     yield loaded
+    _open_export_panel(loaded)          # a test may leave the panel folded (after a visit to another user space the left panels come back as they were)
+    expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
     loaded.locator("#export_include_reproducibility").uncheck(force=True)
     loaded.locator("#export_user_name").fill("")
     loaded.locator("input[name=export_plot_format][value=png]").check(force=True)
@@ -157,6 +161,7 @@ def test_typing_a_label_and_pressing_export_with_the_mouse_gives_the_bundle_with
 def blocked_page(browser, shiny_app: ShinyAppProc):
     """A page whose connection never delivers the server's echo (a test of the lost-confirmation path)."""
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
 
     def _route(ws):
         server = ws.connect_to_server()
@@ -219,7 +224,7 @@ def test_a_grey_button_cannot_be_used_by_keyboard_or_a_second_click(blocked):
     for action in (lambda: page.keyboard.press("Enter"), lambda: page.keyboard.press("Space"),
                    lambda: page.locator(BTN).dispatch_event("click"),
                    lambda: page.locator(BTN).click(force=True, no_wait_after=True)):
-        with pytest.raises(Exception):
+        with pytest.raises(PlaywrightTimeout):
             with page.expect_download(timeout=700):
                 action()
     assert _is_grey(page)
@@ -246,7 +251,7 @@ def test_a_middle_click_on_the_grey_button_starts_no_download(blocked):
     page = blocked
     page.locator("#export_user_name").fill("middle")
     assert _is_grey(page)
-    with pytest.raises(Exception):
+    with pytest.raises(PlaywrightTimeout):
         with page.expect_download(timeout=3000):
             page.locator(BTN).click(button="middle", force=True, no_wait_after=True)
 

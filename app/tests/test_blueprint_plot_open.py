@@ -30,7 +30,7 @@ from utils.recipe_factory import Include, minimal_plot, minimal_recipe, minimal_
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(blueprint_handlers.__file__)
 DEMO = "1_test_data_ST22_dummy"
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 
 
 # -- the pure reading of a plot entry
@@ -185,7 +185,7 @@ def test_the_tap_of_a_demo_plot_opens_its_file_with_its_mapping_its_layers_and_i
 @pytest.fixture()
 def small_recipe(tmp_path):
     """samples with two plots: `inline` written in the recipe, `filed` as the whole entry in its own file."""
-    schema = minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64", "country": "String"},
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "country": "String"},
                             entity_key="sample_id", label="Samples")
     plots = {
         "inline": minimal_plot("samples", {"x": "year", "fill": "country"}, [{"name": "geom_bar", "params": {}}], label="Inline"),
@@ -236,14 +236,13 @@ def test_a_plot_in_its_own_file_opens_the_file_when_its_include_is_quoted(bluepr
 
 @pytest.fixture()
 def scratch_demo(tmp_path):
-    """A copy of the demo recipe in a project root of its own (config and assets linked), so that a save changes no shipped file."""
+    """A copy of the demo recipe in a project root of its own (config, assets and the testing data linked), so that a save changes no shipped file."""
     root = tmp_path / "root"
-    pipelines = root / "config" / "data_analysis_recipes" / "pipelines"
+    pipelines = root / "testing" / "recipes"
     pipelines.mkdir(parents=True)
-    for child in (ROOT / "config").iterdir():
-        if child.name != "data_analysis_recipes":
-            os.symlink(child, root / "config" / child.name)
+    os.symlink(ROOT / "config", root / "config")
     os.symlink(ROOT / "assets", root / "assets")
+    os.symlink(ROOT / "testing" / "data", root / "testing" / "data")
     shutil.copy2(PIPELINES / f"{DEMO}.yaml", pipelines)
     shutil.copytree(PIPELINES / DEMO, pipelines / DEMO)
     return pipelines / f"{DEMO}.yaml"

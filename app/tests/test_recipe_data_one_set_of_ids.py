@@ -33,7 +33,7 @@ from utils.config_loader import ConfigManager
 csv.field_size_limit(sys.maxsize)
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPE_DIRS = ["pipelines", "retest", "templates"]
+RECIPE_DIRS = ["", "retest"]
 NO_ID = {"", "-", '""'}
 
 # The table that holds the samples of a recipe, when it is not `metadata_schema`.
@@ -54,7 +54,7 @@ UNIQUE_BY = {
 }
 
 EXPECTED_CHECKED = {
-    "1_test_data_ST22_dummy", "figshare_integration", "complex_template",
+    "1_test_data_ST22_dummy", "figshare_integration",
 }
 
 
@@ -78,8 +78,19 @@ def id_column_of(table):
     return None
 
 
-def tables_of(raw, root=ROOT, redirect=None):
-    """{table name: (path, id column)} for the datasets of a recipe that have a readable file and a sample id.
+def listed_paths(recipe_file):
+    """{table: path as written} of the example-data file of a recipe (W5: the recipe names no data file, D-0967; its files are listed in `<id>.data.yaml`, D-1022)."""
+    from utils.example_data import example_data_file_of
+    import yaml
+    listing = example_data_file_of(Path(recipe_file))
+    if not listing.is_file():
+        return {}
+    tables = (yaml.safe_load(listing.read_text(encoding="utf-8")) or {}).get("tables") or {}
+    return {t: str(e["path"]) for t, e in tables.items() if isinstance(e, dict) and e.get("path")}
+
+
+def tables_of(raw, listed, root=ROOT, redirect=None):
+    """{table name: (path, id column)} for the datasets of a recipe that have a readable file and a sample id. `listed` is {table: path} of its example-data file.
 
     `redirect` maps a file name to another path (used to run the checker on a broken copy).
     """
@@ -88,7 +99,7 @@ def tables_of(raw, root=ROOT, redirect=None):
     if raw.get("metadata_schema"):
         sections.append(("metadata_schema", raw["metadata_schema"]))
     for name, table in sections:
-        source = (table.get("source") or {}).get("path")
+        source = listed.get(name)
         column = id_column_of(table)
         if not source or column is None:
             continue
@@ -150,12 +161,12 @@ def _load(recipe_file):
 def _shipped_recipes_with_several_id_tables():
     checked = {}
     for sub in RECIPE_DIRS:
-        for recipe_file in sorted((ROOT / "config" / "data_analysis_recipes" / sub).glob("*.yaml")):
+        for recipe_file in sorted((ROOT / "testing" / "recipes" / sub).glob("*.yaml")):
             try:
                 raw = _load(recipe_file)
             except BaseException:  # noqa: BLE001 - a recipe that is broken on purpose is not a sample data set
                 continue
-            tables = tables_of(raw)
+            tables = tables_of(raw, listed_paths(recipe_file))
             if len(tables) >= 2:
                 checked[raw["id"]] = tables
     return checked
@@ -178,7 +189,7 @@ def test_every_table_of_a_recipe_uses_ids_of_the_one_common_set(recipe_id):
 
 def test_the_shipped_demo_folder_is_one_consistent_set():
     """The data folder of the demo recipe, read here without the recipe: the ResFinder, PlasmidFinder and MLST files hold only ids of the demo metadata."""
-    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
+    demo = ROOT / "testing" / "data" / "1_test_data_ST22_dummy"
     tables = {
         "metadata_schema": (next(demo.glob("*_metadata_*.tsv")), "sample_id"),
         "MLST": (next(demo.glob("*MLST_results*.tsv")), "sample_id"),
@@ -193,15 +204,15 @@ def test_the_shipped_demo_folder_is_one_consistent_set():
 # --- the checker can fail ---------------------------------------------------------------------------------
 
 def _demo_copy(tmp_path):
-    demo = ROOT / "assets" / "test_data" / "1_test_data_ST22_dummy"
+    demo = ROOT / "testing" / "data" / "1_test_data_ST22_dummy"
     for f in demo.glob("*.tsv"):
         shutil.copy(f, tmp_path / f.name)
     return {f.name: tmp_path / f.name for f in tmp_path.glob("*.tsv")}
 
 
 def _demo_problems(redirect):
-    raw = _load(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml")
-    return problems_of("1_test_data_ST22_dummy", tables_of(raw, redirect=redirect), "metadata_schema")
+    recipe_file = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
+    return problems_of("1_test_data_ST22_dummy", tables_of(_load(recipe_file), listed_paths(recipe_file), redirect=redirect), "metadata_schema")
 
 
 def test_the_unbroken_copy_passes(tmp_path):
@@ -248,4 +259,4 @@ def test_an_unreadable_set_table_is_reported_not_skipped():
 
 def test_no_exception_is_declared_since_the_left_join_lesson_was_deleted():
     assert ALLOWED_OUTSIDE == {}
-    assert problems_of("complex_template", CHECKED["complex_template"], "metadata_schema", allowed_outside={}) == []
+    assert problems_of("figshare_integration", CHECKED["figshare_integration"], "metadata_schema", allowed_outside={}) == []

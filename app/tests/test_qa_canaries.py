@@ -32,9 +32,9 @@ from utils.config_loader import ConfigManager
 from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPES_DIR = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+RECIPES_DIR = ROOT / "testing" / "recipes"
 RECIPE_ID = "1_test_data_ST22_dummy"
-RAW_DIR = ROOT / "assets" / "test_data" / RECIPE_ID
+RAW_DIR = ROOT / "testing" / "data" / RECIPE_ID
 QA_GROUP = "QA Canaries"
 
 
@@ -52,7 +52,7 @@ def raw_config():
 def stage(tmp_path_factory, raw_config):
     """build(collection) -> (tier1, tier2) as collected frames, through the real orchestrator."""
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(RECIPES_DIR, ROOT / "assets" / "test_data")
+    orchestrator = DataOrchestrator(RECIPES_DIR)
     keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
     anchors = tmp_path_factory.mktemp("anchors")
 
@@ -141,7 +141,7 @@ def test_fanout_exhibit_multiplies_rows_as_documented(stage, raw_config):
     in_file = set(res_raw["sample_id"].cast(pl.String).to_list())
     in_table = in_file | set(_tsv("test_metadata_*.tsv")["sample_id"].cast(pl.String).to_list())
     spec = raw_config["data_schemas"]["VirulenceFinder"]
-    with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe=raw_config).collect()
+    with_stage = stage.orchestrator.prepare_ingredient("VirulenceFinder", spec, recipe_id=RECIPE_ID, recipe=raw_config).collect()
     vir = with_stage.group_by("sample_id").len().rename({"len": "n_vir"})
     both = (
         vir.with_columns(pl.col("sample_id").cast(pl.String))
@@ -224,7 +224,7 @@ def test_every_canary_plot_states_what_to_expect(raw_config):
 
 def test_plot_ids_are_unique_across_all_recipes():
     seen = {}
-    for path in sorted(RECIPES_DIR.glob("*.yaml")):
+    for path in sorted(p for p in RECIPES_DIR.glob("*.yaml") if not p.name.endswith(".data.yaml")):      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
         raw = ConfigManager(str(path)).raw_config
         for group in (raw.get("analysis_groups") or {}).values():
             for plot_id in (group.get("plots") or {}):

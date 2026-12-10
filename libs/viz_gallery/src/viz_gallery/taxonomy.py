@@ -7,13 +7,12 @@ them asks this module: the filter panels of the viewer, the index, the tag strip
 Five axes are typed in a recipe (`taxonomy` on the plot entry). The sixth, `geom`, is derived: it is the first
 `geom_*` or `stat_*` layer of the plot (spec section 9, D2), so it cannot disagree with what is drawn.
 
-Consumed by: gallery_manager.py, app/modules/gallery_viewer.py, app/handlers/gallery_handlers.py,
-assets/scripts/convert_gallery_examples.py. No Shiny import. If deleted: the index and the filter panels cannot be built.
+Consumed by: gallery_manager.py, app/modules/gallery_viewer.py, app/handlers/gallery_handlers.py. No Shiny import. If deleted: the index and the filter panels cannot be built.
 
 # @deps
 # provides: function:display_axes, function:first_geom, function:the_plot, function:example_name, function:example_taxonomy, function:tag_strip, function:with_tag_strip, function:filter_panels
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_spec.yaml (gallery)
-# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py, app/modules/gallery_viewer.py, app/handlers/gallery_handlers.py, assets/scripts/convert_gallery_examples.py
+# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py, app/modules/gallery_viewer.py, app/handlers/gallery_handlers.py
 # doc: .claude/design/recipe_format_spec.md (section 9; findings G1, G4, G7; design D2, D3)
 # @end_deps
 """

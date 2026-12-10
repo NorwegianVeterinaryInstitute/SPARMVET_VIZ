@@ -57,7 +57,6 @@ import os
 import shutil
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, List, Optional, Set, Tuple
 
@@ -65,6 +64,7 @@ from app.modules.audit_places import audit_copy_for, nodes_signature, place_word
 from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
+from app.modules.timestamps import now_iso as _now_iso
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
@@ -142,8 +142,8 @@ def new_token() -> str:
 
 
 def now_iso() -> str:
-    """The time stamp of a step, in the form `session_manager` writes (UTC, to the second)."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    """The time stamp of a step: the one form of the app (`app/modules/timestamps.py`: ISO 8601, local, with the offset)."""
+    return _now_iso()
 
 
 def with_applied_at(nodes: Iterable[dict], when: Optional[str] = None) -> List[dict]:
@@ -267,7 +267,7 @@ class PlaceTrial:
             run = self._reader.run_of(recipe_id, applied_list + trial_nodes, plans)
             audited_run = self.audited.run_of(recipe_id, applied_list, plans) if applied_list else None
             assert run is not None
-            original = load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml")
+            original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
             effects, reaches, changed, pairs = self._compare(build_graph(original.raw), run, audited_run, [n["place"] for n in tried_list])
         except AUDIT_ERRORS as error:
             self.discard()
@@ -389,7 +389,7 @@ class PlaceTrial:
         assert run is not None
         moved: List[Path] = []
         try:
-            original = load_data_analysis_recipe(self.orch.data_analysis_recipes_dir / f"{recipe_id}.yaml")
+            original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
             wanted = self.orch.compute_data_analysis_recipe_keys(recipe_id, loaded=loaded_from_resolved(original, audit_copy_for(original.raw, stored_list, plans).recipe, plans))
             self.audited.forget()                       # before the first move: a run held for the old list must not be served while the files change
             self.audit_dir.mkdir(parents=True, exist_ok=True)

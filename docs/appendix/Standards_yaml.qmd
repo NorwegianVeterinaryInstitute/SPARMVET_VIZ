@@ -268,8 +268,7 @@ Large data analysis recipes can be split into fragment files using `!include`:
 data_schemas:
   amr_data:
     source:
-      type: local_tsv
-      path: assets/test_data/amr_results.tsv
+      type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml (example-data file)
     input_fields: !include fragments/amr_input_fields.yaml
     tier1: !include fragments/amr_tier1.yaml     # the file holds data_engine (optional) and steps
 ```

@@ -37,7 +37,7 @@ If the state is not obvious from context, it must be declared explicitly.
 | **Active** | Yes | Yes | Yes | None — unmarked = active |
 | **Deprecated** | Yes | No (warns) | Yes, until task ships | `> DEPRECATED` banner + task ID |
 | **Archived** | No | No | In `.claude/outdated/`, recoverable through git | Moved there with a first line that says what replaced it (section 2b) |
-| **Tombstone** | No | No | Temporarily | `> REMOVED` banner + expiry phase |
+| **Tombstone** | No | No | Temporarily, one week after its date (D-1038) | `> REMOVED` banner + expiry date |
 
 **Unmarked = Active.** If content has no marker, agents treat it as current and enforced.
 This means every deprecated or tombstoned item MUST carry its marker, and every item that is not active any more MUST be moved to the archive — no exceptions.
@@ -111,12 +111,15 @@ encounter old data analysis recipes, scripts, or specs that reference the remove
 > `factory_id` has been removed from the engine. Data analysis recipes using it will receive a
 > `PipelineError` with migration instructions.
 > **Migration tool:** `assets/scripts/migrate_plot_specs.py --apply`
-> **Tombstone expires:** Phase 35 (delete this block after two phases)
+> **Tombstone expires:** 2026-05-27 (one week after it was written; delete this block then)
 ```
 
-**Tombstone expiry:** After two major phases, tombstones are deleted. They are not
-permanent documentation — that role belongs to the ADR log and the archive.
-Add a tasks.md entry when creating a tombstone: `- [ ] Delete factory_id tombstone (Phase 35)`.
+**Tombstone expiry (D-1038, 2026-12-03):** a tombstone is deleted one week after its date. Its marker
+gives that date ("Tombstone expires: <date one week after>"). This holds while development is active:
+everything is in git and can be recovered. It will change when development is less active; after the
+refactoring planned after the demo, all old notices are deleted. Tombstones are not permanent
+documentation — that role belongs to the ADR log and the archive. No per-tombstone task is added: the
+weekly sweep `TOMBSTONE-SWEEP-WEEKLY` in `tasks.md` deletes the expired notices.
 
 ---
 
@@ -167,7 +170,7 @@ grep -rn "not supported\|no longer\|removed\|legacy" \
 grep -rn "DEPRECATED" .claude/rules/ .claude/knowledge/ docs/ \
   | grep -v "BP-\|ACTION-\|TASK-\|SIDEBAR-\|VIZFAC-"
 
-# 3. Find tombstones past their expiry phase
+# 3. Find tombstones whose expiry date has passed (one week after their date, D-1038; the weekly sweep deletes them)
 grep -rn "Tombstone expires" .claude/rules/ .claude/knowledge/ docs/
 ```
 

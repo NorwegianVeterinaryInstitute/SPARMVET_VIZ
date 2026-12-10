@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest
 
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("dmv", ROOT / "assets/scripts/declare_missing_values.py")
@@ -23,7 +23,6 @@ RECIPE = f"""id: t
 spec_version: 1
 source:
   type: local_tsv
-  path: t.tsv
 # a comment that must stay
 null_values: {BLANKET}
 strip: true
@@ -43,13 +42,13 @@ def _setup(tmp_path):
     (tmp_path / "t.tsv").write_text(DATA)
     recipe = tmp_path / "t.yaml"
     recipe.write_text(RECIPE)
+    (tmp_path / "t.data.yaml").write_text("recipe_id: t\ntables:\n  t: {path: t.tsv}\n")      # W5: the file is named in the example-data file
     return recipe
 
 
 def _ingest(tmp_path, recipe):
     schema = yaml.safe_load(recipe.read_text())
-    schema["source"]["path"] = str(tmp_path / "t.tsv")
-    return DataIngestor(str(tmp_path)).ingest("t", schema)[0].collect()
+    return ingest(tmp_path / "t.tsv", "t", schema).collect()
 
 
 def test_a_dry_run_changes_nothing(tmp_path):
@@ -85,11 +84,10 @@ def test_a_text_that_is_a_value_in_another_field_is_not_missing_there(tmp_path):
     dmv.declare([recipe], tmp_path, apply=True)
     schema = yaml.safe_load(recipe.read_text())
     schema["input_fields"]["note"].pop("null_values")
-    schema["source"]["path"] = str(tmp_path / "t.tsv")
-    df = DataIngestor(str(tmp_path)).ingest("t", schema)[0].collect()
+    df = ingest(tmp_path / "t.tsv", "t", schema).collect()
     assert df["note"].to_list() == ["NA", "-", "fine"] and df["st"].null_count() == 1
 
 
 def test_the_shipped_recipes_have_nothing_left_to_declare():
-    files = sorted((ROOT / "config/data_analysis_recipes/pipelines").glob("*.yaml"))
+    files = sorted((ROOT / "testing/recipes").glob("*.yaml"))
     assert dmv.declare(files, ROOT, apply=False) == []

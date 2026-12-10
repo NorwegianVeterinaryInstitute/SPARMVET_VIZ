@@ -31,7 +31,7 @@ Operators: **= equals**, **≠ not equal**, **> greater than**, **≥ greater or
 
 A column of **whole numbers** (an integer type) takes whole numbers only, for every operator: a decimal such as 12.5 is refused with a line under the box and nothing is added. A column of decimal numbers takes decimals.
 
-The right panel (Pipeline Audit) lists the audit steps you added, each with where it was written, whether the place was marked "User verified", its reason and a bin that removes it (from every place it was written at). Exploration never writes audit steps. The right panel opens when you choose **Audit** mode and closes when you leave it; opened by hand in Exploration it is empty.
+The right panel (Pipeline Audit) lists the audit steps you added, each with where it was written, whether the place was marked "User verified", its reason and a bin that removes it at that place only (the other places of the same step keep it until you remove it there). Exploration never writes audit steps. The right panel opens when you choose **Audit** mode and closes when you leave it; opened by hand in Exploration it is empty.
 
 The side panels follow the window width. To change a panel's width, drag the grip on its edge (double-click it to go back to the default width). The width is kept in this browser, on this machine, as a share of the window; the centre always keeps at least half of the window.
 

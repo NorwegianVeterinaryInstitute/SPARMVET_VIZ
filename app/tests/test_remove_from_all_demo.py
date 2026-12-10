@@ -31,8 +31,8 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE_ID = "1_test_data_ST22_dummy"
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
-RAW_DATA = ROOT / "assets" / "test_data"
+PIPELINES = ROOT / "testing" / "recipes"
+RAW_DATA = ROOT / "testing" / "data"
 AUD = "1a2b3c4d"
 NO_KEY_TABLE = "APEC_STEC_virulence_genes"
 NO_KEY_TABLES = (NO_KEY_TABLE, "AMR_phenotype_reference")   # the two look-up tables have no sample column
@@ -44,7 +44,7 @@ class Demo:
 
     def __init__(self, root: Path):
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(PIPELINES, RAW_DATA)
+        self.orch = DataOrchestrator(PIPELINES)
         self.loaded = load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml")
         self.graph = build_graph(self.loaded.raw)
         self.plans = compose_plan_book(self.orch, RECIPE_ID, self.loaded, self.graph)
@@ -197,7 +197,7 @@ def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_onl
     places = [p.place for p in demo.option.places]
     assert len(places) == 27 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
     _, before = _entity_rows_per_plot(demo, start_audit(demo.loaded.raw, AUD).recipe, tmp_path / "none")
-    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country", "qa_aggregated_no_key"], \
+    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country", "qa_aggregated_no_key"], \
         "the entity is in 16 of the 20 plots (the 4 others group it away: they count samples per group and hold no sample id) before any removal: a test of nothing otherwise"
 
     def untick(tables):

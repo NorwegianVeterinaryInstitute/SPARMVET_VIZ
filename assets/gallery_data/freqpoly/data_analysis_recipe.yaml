@@ -8,12 +8,14 @@ info:
     A line-based alternative to histogram. Connects bin midpoints with lines instead of bars — ideal for overlaying
     multiple groups without the visual clutter of stacked/overlapping bars.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/frequency-polygon.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 45 rows and 2 columns (species, mic_value).
-    source: {type: local_tsv, path: ./assets/gallery_data/freqpoly/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

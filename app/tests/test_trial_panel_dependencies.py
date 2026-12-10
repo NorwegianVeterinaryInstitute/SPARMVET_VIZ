@@ -188,11 +188,13 @@ class _TrialThatCounts(_Trial):
         return TrialResult(("sig",), tuple(PlaceEffect(n["place"], n["place"], 10, 10, "table changed", 3, 2) for n in tried[:1]))
 
 
-def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), "")):
+def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None):
     trial = _TrialThatCounts()
     monkeypatch.setattr(trial_handlers, "trial_places", lambda shown_place, chosen, graph, lineage: places)
     if gate is not None:
-        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(problem=gate))
+        later_use = later_use or (lambda place, columns: None)
+        # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
+        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns)))
     w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: object(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
@@ -322,3 +324,24 @@ def test_showing_another_item_keeps_the_staged_condition_and_the_trial_and_a_cha
     with reactive.isolate():
         assert w.trial_state.get() is None
     assert len(w.notes) == 1 and "The places chosen changed. The trial ended" in w.notes[0]
+
+
+def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_followed_drop_carries_the_warning(monkeypatch):
+    """D-0781, D-0782 point b. MUTATION U2 (the handler does not ask `later_use_problem`) fails the first half; MUTATION U3 (no `DROP_WARNING` for a drop) the second."""
+    from app.modules.audit_try import DROP_WARNING
+    asked = []
+
+    def later(place, columns):
+        asked.append((place, list(columns)))
+        return "Cannot drop the column identity at T3:p: the plot 'p' draws 'identity'. Choose another place." if "identity" in columns else None
+    w = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later)
+    _try_drop(w, ["length"])                                            # identity is deselected: it is the column to drop
+    assert asked == [("T3:p", ["identity"])] and _peek(w.trial_state) is None and w.trial.tried == []
+    assert w.notes[-1] == "Cannot drop the column identity at T3:p: the plot 'p' draws 'identity'. Choose another place. Nothing was tried."
+    w2 = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later)
+    _try_drop(w2, ["identity"])                                         # length is the column to drop: nothing reads it
+    assert _peek(w2.trial_state) is not None
+    assert DROP_WARNING in _html(w2), "the allowed drop shows the warning that it can break what the app cannot read"
+    w3 = _world(monkeypatch)
+    _set(w3, _record(w3))
+    assert DROP_WARNING not in _html(w3), "a condition carries no drop warning"

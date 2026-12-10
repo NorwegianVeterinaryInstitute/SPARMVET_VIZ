@@ -25,7 +25,7 @@ from app.tests.test_shiny_smoke import (
     _load_data_analysis_recipe, _navigate_to_mlst_plot, _navigate_to_phenotype_plot, _open_filters_panel, _wait_shiny,
 )
 
-DATA_DIR = Path("assets/test_data/1_test_data_ST22_dummy")
+DATA_DIR = Path("testing/data/1_test_data_ST22_dummy")
 
 
 def _download(page: Page) -> zipfile.ZipFile:
@@ -40,6 +40,29 @@ def _open_export_panel(page: Page) -> None:
     if not page.locator("#export_bundle_download").is_visible():
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _app_has_its_own_recipes_folder(tmp_path_factory):
+    """TEST-ISOLATION-CONFTEST-RECIPES: the app of this module reads a tmp COPY of the recipes folder, so the bundle import below (which writes the imported
+    recipe where the app keeps recipes) never writes into the tracked `testing/recipes`. Only `data_analysis_recipes` of the process's deployment changes
+    (user_data and the rest stay); the copy is made before `shiny_app` starts the app, which inherits the variable."""
+    import os
+    import shutil
+    import yaml
+    from app.tests.conftest import REPO
+    source = Path(os.environ["SPARMVET_DEPLOYMENT"])
+    config = yaml.safe_load(source.read_text(encoding="utf-8"))
+    work = tmp_path_factory.mktemp("export_download_recipes")
+    recipes = work / "recipes"
+    shutil.copytree(REPO / config["locations"]["data_analysis_recipes"], recipes)
+    config["locations"]["data_analysis_recipes"] = str(recipes)
+    deployment = work / "deployment.yaml"
+    deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    mp = pytest.MonkeyPatch()
+    mp.setenv("SPARMVET_DEPLOYMENT", str(deployment))
+    yield recipes
+    mp.undo()
 
 
 @pytest.fixture(scope="module")
@@ -73,6 +96,8 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
     assert len(run["audit_steps_sha256"]) == 64
     assert run["git_commit"]
     assert "contact" in run and "contact_source" in run
+    # S10: the bundle names the session it was made from (ids and versions of the register)
+    assert run["session"]["session_id"] and "audit_id" in run["session"] and "metadata_version" in run["session"] and isinstance(run["session"]["events"], list)
     assert len([ln for ln in readme.splitlines() if ln.startswith("Contact")]) == 1
     assert "t3_translation_skipped" not in run   # the fork of a join per plot, and its record of skipped plots, are gone: every audit step is written at its place
     # D-0248: the engine of each tier and plot, the theme as applied and the library versions are in the record
@@ -107,7 +132,7 @@ def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
     assert re.search(r"Tier 2 key \(ResFinder\) \| `E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}`", qmd)
 
 
-def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded):
+def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
     """Export with the reproducibility bundle, import it (the re-run) and compare the re-run's tier-2 table of
     ResFinder with the Result table that HOME shows for the original recipe."""
     import shutil
@@ -126,31 +151,37 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
         for name in z.namelist():
             out.writestr(name, z.read(name))
     original_id = "1_test_data_ST22_dummy"
+    # D-1053: the import makes a SESSION in the user folder of this process's bootloader (no recipe file is written); the re-run reads the session's own copy and data.
+    # The user folder is a scratch one, so the app of `loaded` (another process) and the tracked folders are not touched.
+    from app.modules.recipe_copy import CopyOpener
+    from app.modules.session_manager import SessionManager
     recipes_dir = Path(_bl.data_analysis_recipes_dir)
-    raw = Path(_bl.get_location("raw_data"))
+    before = sorted(p.name for p in recipes_dir.rglob("*"))
+    monkeypatch.setattr(_bl, "get_location", lambda key, _orig=_bl.get_location: tmp_path / "user" if key == "user_data" else _orig(key))
     result = import_bundle(buf.getvalue(), bootloader=_bl)
+    assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
+    assert result.recipe_id == original_id and result.created
     work = Path(__import__("tempfile").mkdtemp(prefix="rerun_t2_"))
     try:
-        home_orch = DataOrchestrator(recipes_dir, raw)
+        home_orch = DataOrchestrator(recipes_dir)
         home_keys = home_orch.compute_data_analysis_recipe_keys(original_id)
         home_t2 = home_orch.materialize_tier2(original_id, "ResFinder", work / "home.parquet",
                                               keys=home_keys) if home_orch.materialize_tier1(
             original_id, "ResFinder", work / "home.parquet", keys=home_keys) is not None else None
         home_df = home_t2.collect()
-        re_orch = DataOrchestrator(recipes_dir, raw, imports_dir=Path(_bl.get_imports_dir()))
-        re_keys = re_orch.compute_data_analysis_recipe_keys(result.recipe_id)
-        re_orch.materialize_tier1(result.recipe_id, "ResFinder", work / "re.parquet", keys=re_keys)
-        re_df = re_orch.materialize_tier2(result.recipe_id, "ResFinder", work / "re.parquet", keys=re_keys).collect()
+        sm = SessionManager(tmp_path / "user")
+        register = sm.read_register(result.session_id)
+        re_orch = DataOrchestrator(recipes_dir, copy_opener=CopyOpener(sm), intake_dir=sm.new_intake_dir())
+        sm.follow_session_data(re_orch, original_id, register)
+        re_orch.set_recipe_run(original_id, sm.run_of_session(register))      # the order HOME's sync uses
+        re_keys = re_orch.compute_data_analysis_recipe_keys(original_id)
+        re_orch.materialize_tier1(original_id, "ResFinder", work / "re.parquet", keys=re_keys)
+        re_df = re_orch.materialize_tier2(original_id, "ResFinder", work / "re.parquet", keys=re_keys).collect()
         assert "total_gene_count" in home_df.columns
         assert re_df.columns == home_df.columns
         assert re_df.equals(home_df), "the re-run's tier-2 table differs from HOME's Result table"
     finally:
         shutil.rmtree(work, ignore_errors=True)
-        result.imported_recipe_path.unlink(missing_ok=True)
-        shutil.rmtree(_bl.get_imports_dir() / result.recipe_id, ignore_errors=True)
-        for p in (_bl.get_app_folder("sessions")).glob("*/session.json"):
-            if result.recipe_id in p.read_text():
-                shutil.rmtree(p.parent, ignore_errors=True)
 
 
 def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
@@ -161,7 +192,7 @@ def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
     t3_files = sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n)
     own = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plots_with_own_tier3()]
     assert "T3_data_amr_heatmap.tsv" in own and t3_files == sorted(own), (t3_files, own)
-    assert not any("_audited" in n for n in names)
+    assert not any("_audited" in n or "audit_recipe/" in n for n in names)
     assert not any(n.endswith("FILTERS.txt") for n in names)
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     sentence = next(l for l in readme.splitlines() if "T3_data_amr_heatmap.tsv:" in l)
@@ -272,7 +303,7 @@ def test_mode2_checkbox_adds_the_reproducibility_bundle(loaded):
     assert "joins" in frozen
 
 
-def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path):
+def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_own_recipes_folder):
     """REPRO-IMPORT-1 (#48): round-trip a real Mode 2 bundle through the running app's
     own Import control (reachable from the Export panel, no test_lab_enabled/blueprint_enabled
     needed) and confirm it reports all four verification legs."""
@@ -291,44 +322,26 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path):
             out.writestr(name, z.read(name))
     bundle_path.write_bytes(buf.getvalue())
 
+    recipes_dir = Path(_app_has_its_own_recipes_folder)
+    before = sorted(p.name for p in recipes_dir.rglob("*"))
     loaded.locator("#import_bundle_upload").set_input_files(str(bundle_path))
     loaded.wait_for_function(
         "() => document.querySelector('#import_bundle_report') && "
-        "document.querySelector('#import_bundle_report').textContent.includes('Imported as')",
-        timeout=30_000,
+        "document.querySelector('#import_bundle_report').textContent.includes('Session Management')",
+        timeout=60_000,
     )
     _wait_shiny(loaded)
     report_text = loaded.locator("#import_bundle_report").inner_text()
-    recipe_id_match = re.search(r"Imported as '([^']+)'", report_text)
-    from app.src.bootloader import bootloader as _bl
-    raw_before = {str(p) for p in DATA_DIR.parent.rglob("*")}
-    try:
-        # inside the try so a missing leg still runs the clean-up below
-        for leg in ("data", "engine", "recipe", "t3 steps"):
-            expect(loaded.locator("#import_bundle_report")).to_contain_text(leg, ignore_case=True, timeout=15_000)
-        report_text = loaded.locator("#import_bundle_report").inner_text()
-        assert "Imported as" in report_text
-        for leg in ("data", "engine", "recipe", "t3 steps"):
-            assert leg in report_text.lower(), report_text
-        # IMPORT-PATH-1: the data of the import is stored by dataset id in the folder of its own import,
-        # the recipe's path is untouched, and nothing is written into the deployment's raw data.
-        recipe_id = recipe_id_match.group(1)
-        import_data = _bl.get_imports_dir() / recipe_id / "data"
-        assert import_data.is_dir() and any(import_data.glob("*.tsv")), import_data
-        assert {str(p) for p in DATA_DIR.parent.rglob("*")} == raw_before
-        # the importing user sees the data leg as match: the hash covers the files the recipe reads
-        assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
-    finally:
-        # Import writes real files into the project's own recipes and user_data locations
-        # (not tmp_path) - clean up what this test created.
-        if recipe_id_match:
-            import shutil
-            recipe_id = recipe_id_match.group(1)
-            (_bl.data_analysis_recipes_dir / f"{recipe_id}.yaml").unlink(missing_ok=True)
-            shutil.rmtree(_bl.get_imports_dir() / recipe_id, ignore_errors=True)
-            for p in (_bl.get_app_folder("sessions")).glob("*/session.json"):
-                if recipe_id in p.read_text():
-                    shutil.rmtree(p.parent, ignore_errors=True)
+    for leg in ("data", "engine", "recipe", "t3 steps"):
+        assert leg in report_text.lower(), report_text
+    # D-1053: the result is a SESSION (here the exporting session itself: same recipe copy, same files, so none is made and the message says so);
+    # nothing is written into the recipes folder and no folder of imports is made
+    assert "Imported as a session" in report_text or "already a session" in report_text, report_text
+    assert "reload" not in report_text.lower() and "F5" not in report_text, report_text
+    assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
+    assert not list(recipes_dir.glob("*_imported_*")), "no recipe file of an import"
+    # the importing user sees the data leg as match: the hash covers the files the recipe reads
+    assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
 
 
 def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_reproducibility_recipe(loaded):
@@ -364,8 +377,29 @@ def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_re
             if (l.get("params") or {}).get("position") == "jitter"} == {0}
 
 
-def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
+def _session_copies() -> list[Path]:
+    """The data files the view reads: the copies its session holds in its own folder (W4b: the template's example data is copied in, D-0966, D-1034)."""
+    from app.src.bootloader import bootloader
+    return sorted(p for p in bootloader.get_app_folder("sessions").glob("s_*/data/*") if p.is_file())
+
+
+def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded):
+    """W4b (D-0966): the session reads its own copies of the example data, so an edit of the template's data files changes nothing of the session: the export is made."""
     files = {f: f.read_bytes() for f in DATA_DIR.rglob("*.tsv")}
+    assert files and _session_copies(), "the session holds its copies of the example data"
+    try:
+        for f, original in files.items():
+            f.write_bytes(original + b"\n")
+        z = _download(loaded)
+        assert "EXPORT_NOT_CREATED.txt" not in z.namelist()
+    finally:
+        for f, original in files.items():
+            f.write_bytes(original)
+
+
+def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
+    """A file the view reads (a copy the session holds) changed after the view was opened: the export is refused (the key check, issue #10)."""
+    files = {f: f.read_bytes() for f in _session_copies()}
     assert files, "no data file found to change"
     try:
         for f, original in files.items():
@@ -377,3 +411,23 @@ def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
     finally:
         for f, original in files.items():
             f.write_bytes(original)
+
+
+def test_the_export_is_also_written_in_the_exports_folder_of_the_user_data_folder_and_is_the_file_of_the_download(loaded):
+    """D-1095, D-1100: every export is also written to `<user data>/SPARMVET-VIZ_APP/exports/`, the browser download stays, and the two are the same bytes; the user is told where."""
+    import os
+    import yaml as _yaml
+    user_data = Path(_yaml.safe_load(Path(os.environ["SPARMVET_DEPLOYMENT"]).read_text(encoding="utf-8"))["locations"]["user_data"])
+    exports = user_data / "SPARMVET-VIZ_APP" / "exports"
+    before = set(exports.glob("*_autotest_results*.zip")) if exports.is_dir() else set()
+    loaded.locator("#export_user_name").fill("autotest")
+    with loaded.expect_download(timeout=120_000) as info:
+        loaded.locator("#export_bundle_download").click()
+    downloaded = Path(info.value.path()).read_bytes()
+    _wait_shiny(loaded)
+    new = sorted(set(exports.glob("*_autotest_results*.zip")) - before)
+    assert new, f"no copy of the export in {exports}"
+    assert new[-1].read_bytes() == downloaded, "the copy on the server is not the file the browser got"
+    assert zipfile.ZipFile(new[-1]).testzip() is None
+    assert not list(exports.glob(".*.tmp")), "no half-written file is left behind"
+    expect(loaded.locator("#shiny-notification-panel")).to_contain_text("A copy of this export was also written", timeout=20_000)

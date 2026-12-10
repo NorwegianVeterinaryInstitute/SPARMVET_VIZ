@@ -57,8 +57,8 @@ def test_the_step_is_tier_1_and_the_save_writes_the_registered_name():
 
 
 def _recipe_with_join_step(tmp_path, action):
-    samples = minimal_schema("data/samples.tsv", {"sample_id": "String"}, entity_key="sample_id", label="Samples")
-    reads = minimal_schema("data/reads.tsv", {"sample_id": "String"}, label="Reads")
+    samples = minimal_schema({"sample_id": "String"}, entity_key="sample_id", label="Samples")
+    reads = minimal_schema({"sample_id": "String"}, label="Reads")
     step = {"action": action, "right_ingredient": "reads", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
     recipe = minimal_recipe("r", schemas={"samples": samples, "reads": reads}, joins={"J": minimal_join(["samples", "reads"], [step])})
     return write_recipe(tmp_path / "r.yaml", recipe)

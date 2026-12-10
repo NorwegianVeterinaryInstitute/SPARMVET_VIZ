@@ -15,7 +15,7 @@
 #   1. SPARMVET_DEPLOYMENT env var → path to this file
 #   2. ~/.sparmvet/deployment.yaml
 #   3. /etc/sparmvet/deployment.yaml
-#   4. config/deployment/local/local.yaml (dev fallback)
+#   4. testing/deployments/local.yaml (dev fallback)
 
 # ─── Identity ─────────────────────────────────────────────────────────────────
 # deployment_type: what kind of system is this?
@@ -61,10 +61,6 @@ branding:
 project_root: "PATH_TO_PROJECT_ROOT"
 
 locations:
-  # Location 1: Raw input files (TSV, Excel, VCF) before ingestion.
-  #   Populated by the pipeline or by an admin. Read-only from app perspective.
-  raw_data: "inputs/"
-
   # Location 2: Pipeline YAML data analysis recipes and wrangling steps.
   #   Contains the master.yaml and its !include fragments.
   data_analysis_recipes: "data_analysis_recipes/"
@@ -82,10 +78,12 @@ locations:
 # session_import.max_zip_mb: largest session zip (megabytes, file size) the Session Management panel accepts.
 # session_import.max_unpacked_mb: largest total size of the files inside that zip once unpacked; a small zip can
 #   expand, so both are checked before anything is written. A refusal tells the user the sizes, the limit and
-#   that it is set here. Each key may be left out: the default (1 and 10) is then used. PROVISIONAL numbers.
+#   that it is set here. Each key may be left out: the default (500 and 2048, D-0972, D-0973) is then used.
+#   The same limits apply to the import of a bundle zip, and the Export warns (never blocks) above max_zip_mb (D-1004).
+#   Key names PROVISIONAL.
 session_import:
-  max_zip_mb: 1
-  max_unpacked_mb: 10
+  max_zip_mb: 500
+  max_unpacked_mb: 2048
 
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.

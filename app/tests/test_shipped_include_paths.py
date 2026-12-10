@@ -7,7 +7,7 @@ import pytest
 import yaml
 from blueprint_arch.data_analysis_recipe_navigator import build_sibling_map, include_paths
 
-DEMO = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 
 def test_every_file_a_recipe_registers_is_in_its_includes():

@@ -1,6 +1,8 @@
 # Questions for Eve
 
-Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of that night (commit 538f9053). Earlier refreshes are in git.
+2026-12-03 (fourth round): section 7 rewritten in plain words; 20, 21, 33, 34, 35 moved to agent tasks.
+
+Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
 **Rules (short).**
 - A question is listed here only when the ledger (`.claude/knowledge/decision_ledger.md`) does not answer it. Search the ledger first and name the lines checked.
@@ -8,66 +10,104 @@ Owner: the coordinator. Scribe refresh 2026-12-01 night, after Eve's answers of 
 - When Eve is answering, no agent writes in this file. Agents write here only after she says she is done.
 - Her answers go to the ledger. They never stay only here.
 
-## Open questions
+## 1. Blocking
 
-### 1. Deleting a session and the stored files of other recipes
-- **What.** Stored tables are shared by recipes and sessions. Opening one recipe can delete a stored file another recipe needs, so it is built again. Nothing is mixed up, but the file is lost. Her note of 2026-12-01 asks whether a session should delete only its own files.
-- **Options.** a. A session deletes only the stored files that no other session or recipe uses (her proposal). b. Delete as today, with a warning only.
-- **Recommendation.** a.
-- **Ledger checked.** D-0914 (the note on deletion is OPEN), D-0771, D-0923.
+Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-@eve:
+Release and container (2026-12-07). They block the release branch task/container-isolation and the direct-run tests. Details: tmpAI/reports/deploy_simple/container_isolation.md and container_paths_survey.md. Recommendation first; until you answer nothing of it is built.
 
-### 2. Names and numbers of the session register (PROVISIONAL)
-- **What.** Builder's choices, nothing waits for them: logs folder `SPARMVET-VIZ_APP/logs/id_logs/`; stored data folder `data_hashed/`; session id `s_<date>T<time>_<6 hex>`; default label at most 120 characters; growth notices (app folder above 1 GB, strong above 5 GB; sessions above 30, strong above 100; a sentence for sessions unused for 6 months when they use more than 100 MB); a stale disk does not refuse an add; concurrent writes retry 3 times.
-- **Recommendation.** Keep as built.
-- **Ledger checked.** D-0748 (logs place), D-0823, D-0824.
+**78. PDF of the export report.** HTML and Word render in every build; PDF needs LaTeX, which no build ships, so choosing PDF fails today. (a) Hide the PDF choice when LaTeX is missing, documented; 0 MB. (b) Ship TinyTeX in every build: a few hundred MB per system. (c) Render PDF with Typst, already inside Quarto: 0 MB, but the report's layout filter (long hashes and paths wrapped, page width) is rewritten and the PDF looks somewhat different. Recommendation: (c), with (a) as the safety net until (c) is done.
+Answered 2026-12-07: (b), LaTeX (TinyTeX) in every build (D-1091).
 
-@eve:
+**79. Quarto in the uv way.** (a) As built: on first start the app downloads its system's Quarto (about 125 MB) from the official release, checked against the recorded checksum; without internet the app starts and says the report cannot render yet. (b) Ship both systems' Quarto in the uv zip: no download, but 7 MB becomes about 260 MB. Recommendation: (a), because the uv way downloads its Python libraries at first start anyway; people without internet use the full zip.
+Answered 2026-12-07: (a); the guide says the uv way needs the internet, otherwise choose the zip (D-1093).
 
-### 3. Gallery after HOME (D-0580)
-- **What.** The Gallery text review runs before the demo, in parallel with HOME. Each changed text is shown to you first (D-0895).
-- **Question.** Is that fine?
-- **Ledger checked.** D-0580, D-0895.
+**80. Exports also written to a server folder?** Today an export is a browser download only; on a server or Galaxy only what the tool writes to its outputs folder is kept. (a) Download only. (b) Also write every export to an exports folder automatically when one is set (settings or environment variable); the download stays. (c) A separate "save on the server" button. Recommendation: (b).
 
-@eve:
+Answered 2026-12-07: (b) (D-1095).
 
-### 4. Times written by the app
-- **What.** Every time the app writes (session, export, audit log) is now local time with its offset, for example 2026-12-01T21:05:00+01:00. No decision named the form. Built on the branch task/audit-followups.
-- **Question.** Is this form fine?
-- **Ledger checked.** none found.
+**81. Environment variables and precedence.** Proposed names: SPARMVET_USER_DATA, SPARMVET_RECIPES_DIR, SPARMVET_RAW_DATA_DIR, SPARMVET_GALLERY_DIR, SPARMVET_EXPORT_DIR, SPARMVET_HOST, SPARMVET_PORT. (a) The environment variable wins over the settings file. (b) The settings file wins. Recommendation: (a), the usual rule for containers; the app prints at start where each value came from.
 
-@eve:
+Answered 2026-12-07: (a), SPARMVET_ names OK; first review which directories are really needed (D-1096).
 
-### 5. Small things only you can authorize
-- **What.** `CLAUDE.md`: add the page `.claude/design/home_audit_what_is_true_now.md` to its table (recommended: add). `.aiignore`: one sentence on reading the archive manifest (recommended: add). The 406 dated audit reports under `.claude/logs/` (recommended: leave). UML names, components in both models, the HOME matrix redraws, the merge of two HOME wireframes (recommended: after the demo). Gallery picture changes: one by one, with your yes per example (D-0401, D-0732).
-- **Ledger checked.** D-0401, D-0732.
+**82. Running under a sub-path behind a proxy** (https://server/some/path/). Today it breaks (for example the documentation link is fixed to /docs/). (a) Now. (b) Later, while the targets give the app its own address. Recommendation: (b), but make the documentation link relative now.
 
-@eve:
+Answered 2026-12-07: later, settled by 84; documentation link relative plus the online docs (D-1097).
 
-### 6. Limits of the test machine
-- **What.** `.claude/workflows/eve-test-env.md` (2026-11-29): three weights of task; at most one heavy task at a time; start a heavy task only when the load is below 6 and memory is free; the headless suite threshold "load below 10" becomes 6.
-- **Options.** a. Confirm. b. Change the numbers. c. Tighten the headless threshold to 6.
-- **Recommendation.** a and c. The coordinator follows the page until you answer (PROVISIONAL).
-- **Ledger checked.** none found.
+**83. Read-only recipes folder.** (a) Accept it: the demo recipes are not copied (one line says so), recipe uploads are switched off with a plain message, the Gallery index is written under the data folder. (b) Require a writable recipes folder. Recommendation: (a).
 
-@eve:
+Answered 2026-12-07: (b), writable; only HOME and GALLERY are used now (D-1098).
 
-### 7. Test expected-error types (housekeeping)
-- **What.** Four tests whose expected error type is unsure: `app/tests/test_data_import_check.py` (one error type, `IngestionError`, recommended); `app/tests/test_export_ready_button.py` (narrow to the Playwright timeout, recommended); `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py`; `libs/viz_factory/src/viz_factory/scales/__init__.py` (import the module, recommended). Agent housekeeping: the build goes on with the recommendation.
-- **Ledger checked.** none found.
+**84. Galaxy mode.** Galaxy shows an interactive tool on its own sub-address (default, requires_domain) or under a path. Recommendation: the sub-address (no sub-path support needed, goes with 82 b); to be checked against how usegalaxy.eu runs interactive tools.
 
-@eve:
+Answered 2026-12-07: the sub-address (D-1099).
+
+## 2. Recipe for the demo
+
+About the demo recipe or the demo data.
+
+No open item today.
+
+## 3. HOME, not blocking
+
+About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
+
+Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too. Items 73 and 74 are answered too (2026-12-03: D-1043 to D-1045).
+
+## 4. GALLERY, not blocking
+
+
+
+
+
+
+
+
+
+About the GALLERY user space: the Gallery texts, the info fields, the pictures.
+
+No open question in this section today. Item 39 is answered (2026-12-02); see the answered index.
+
+
+## 5. BLUEPRINT
+
+About the BLUEPRINT user space. No open question in this section today. BLUEPRINT is on hold until its design (see "Deferred after 2 - DEMO").
+
+## 6. TEST_LAB
+
+About the TEST_LAB user space. No open question in this section today.
+
+## 7. Other (records, documents, process)
+
+**What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
+
+**Reworked 2026-12-03.** Six of the nine earlier items (20, 21, 33, 34, 35, and the reference part of 36) are already settled by existing rules, so they should not have been asked:
+- documentation must match the code and the rules ("sync mandate", `rules_documentation_aesthetics.md` section 1);
+- the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
+- contradictions in the records are fixed by agents.
+They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
+
+**75. To do at your computer: push the container image (Docker Hub).** Added 2026-12-07 (D-1079, D-1080); you push from your own machine. Not urgent: wait until the licence fixes are merged (LICENCE-RELEASE-1).
+1. Build the image from dev: `./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --image sparmvet-demo:<version>` (rootless podman).
+2. `podman login docker.io` (user `evezeyl`; password: a Docker Hub personal access token with Read & Write, made in Account settings -> Personal access tokens).
+3. `podman tag sparmvet-demo:<version> docker.io/evezeyl/sparmvet-demo:<version>` and `podman push docker.io/evezeyl/sparmvet-demo:<version>`; the same with `:latest` if wanted.
+4. Open question with it: should the GitHub workflow still publish to ghcr.io on a release tag (it needs no setup), or should publishing be by hand only? Until you answer, nothing is published by the workflow (no release tag is pushed).
+
+**76. Confirm the reading of D-1088.** Added 2026-12-07. Your answer was "Nothing public its ok" about the ST22 demo data. The coordinator read it as: the ST22 dummy data holds nothing that may not be public, so it ships in the release. Is that right?
+Answered 2026-12-07: yes (D-1088 confirmed).
+
+**77. May issue #90 (the out-of-date Dockerfile) be closed?** Added 2026-12-07. The container work merged into dev on 2026-12-07 (ade24af0) replaced that Dockerfile and its build.
+Answered 2026-12-07: close it when all the release tests pass and the deployment is proven (D-1089).
 
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
 
+- Item 65 (BLUEPRINT's sessions and draft recipes): back when BLUEPRINT is redesigned (D-1030, D-1025).
+
 - BLUEPRINT and TEST_LAB are on hold until the BLUEPRINT design (D-0848, D-0846, D-0847). Q-026 (Blueprint lists only the recipes of the app folder; decide with the recipe-places study, D-0394), Q-027 (the button "Add plot wrangling", D-0305), Q-028 (Test Lab uses `sample_id` when the join key is empty; recommendation b).
 - Q-017 b, several chosen places shown: D-0804, D-0890 (HOME-CHOSEN-SEVERAL-1).
-- Q-017 f, accordion per tier place in the right panel: D-0807 (HOME-PLACE-ACCORDION-1).
 - Q-017 l, short tag "= A + B + meta" for a joined table: D-0813 (HOME-JOIN-TAG-1).
-- Q-017 u, the removal marked in the audit log and the renames of the audit files: D-0817, D-0823 (HOME-AUDIT-LOG-MARK-1).
 - Q-018 j, one sentence for values computed earlier in the tier: D-0820 (HOME-VALUE-SENTENCE-1).
 - Q-018 k, one sentence for a removal after head, sample or unique: D-0821 (HOME-REMOVAL-AFTER-HEAD-1).
 - Q-018 e follow-up: a full join followed by "remove from all" and the study of full joins: D-0844, D-0887, D-0897 (H-2, a study first; maybe after the demo).
@@ -76,7 +116,7 @@ One line each: what, the ledger number, the task or the place.
 - Q-021, chart type words: D-0831 (GALLERY-CHART-TYPE-1).
 - Q-024, the index file for a read-only folder and its test: D-0834 (GALLERY-INDEX-FILE-TEST-1).
 - Q-034, the tag on an earlier session whose data was changed by hand: D-0826 (HOME-TAG-EARLIER-SESSION-1).
-- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY).
+- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY). Status 2026-12-03: its premise (a session on the recipe's own data, not copied) changes under D-1034, where every session holds its own copy of its data; to be re-read before it is built.
 - Q-044, HOME reopens the last session by itself after a reload: D-0849 (after the demo).
 - Source table read-only from the lineage: D-0842 (after the demo; built earlier if the work finishes earlier, D-0860).
 - Plots as a place that is not selectable yet: D-0853.
@@ -88,12 +128,94 @@ One line each: what, the ledger number, the task or the place.
 - D-3 publishing the demo data: her fork first, then the Norwegian Veterinary Institute, public afterwards: D-0912.
 - D-4 contributing guide, issue templates and tests: D-0913.
 - Q-020 and Q-021 (Gallery axes and chart type words): D-0830, D-0831.
+- update to the current recipe, reconsider later: D-0958 (item 29; W3 has no update button; S7 has no update part).
 - Q-049 and D-0878: a column drop at the table, the wording of the chooser; the drop at T1 and T2 is built before the demo, the rest after.
 
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 84: answered 2026-12-06 (clarification relayed by session sparmvet-viz-55): D-1060.
+- 85: answered 2026-12-06 (option a): D-1062.
+
+- 2026-12-04, items 76, 77, 79, 80, 81, 82, 83 (2026-12-06 processing: the ledger lines D-1048, D-1049, D-1051 to D-1055 and the tasks of the 2026-12-04 block of tasks.md): recorded. Items 73 and 74 were recorded earlier (D-1043 to D-1045) and removed on 2026-12-06. Items 75 and 78 were recorded (D-1047, D-1056) and removed on 2026-12-06; the verification of branch 2 is task PLOT-ID-BRANCH-VERIFY.
+
+- 2026-12-03, item 74 (W4a: the old session logs deleted with the sessions, the waiting folder kept, a zip without a copy refused, option a for the logs; "1a. 2 and 3 keep"): Recorded (2026-12-03): D-1045.
+- 2026-12-03, item 73 (W7 for the demo kept as built; a changed template: a new session without deleting the old one after the demo, a later conversion and a log of template changes): Recorded (2026-12-03): D-1043, D-1044.
+- 2026-12-03, item 72 (the ledger history check starts at 22c8a395, option a): Recorded (2026-12-03): D-1042.
+- 2026-12-03, item 47 (the UML diagram pictures: no export for now, the model will be refactored): Recorded (2026-12-03): D-1040.
+- 2026-12-03, item 36 (five scratch files: the demo build plan moves to the studies folder, option a; the sorting note is temporary and stays; files 3 to 5 stay in scratch): Recorded (2026-12-03): D-1039.
+- 2026-12-03, item 32 (old notices: a tombstone is deleted one week after its date, option a, with her change: while development is active): Recorded (2026-12-03): D-1038.
+- 2026-12-03, item 31 (three knowledge files added to the list in CLAUDE.md section 3.4, option a): Recorded (2026-12-03): D-1037.
+
+- 20, 21, 33, 34, 35 (2026-12-03): not questions for Eve; settled by existing rules (documentation sync, UML sync, records fixed by agents); task DOC-HOUSEKEEPING-2026-12.
+
+- 2026-12-03, item 70 (the session as a sandbox: its own folder holds its template copy and its data; the shared store goes; option a): Recorded (2026-12-03): D-1034; readings D-1036 (PROVISIONAL).
+- 2026-12-03, item 71 (the cgMLST template: Eve moves it into `testing/recipes/`, then an agent checks the demo, option a): Recorded (2026-12-03): D-1035.
+- 2026-12-03, item 61 (a changed template: question 1 a, the old session is deleted first; question 2 V3, after the demo): Recorded (2026-12-03): D-1028, D-1029.
+- 2026-12-03, item 65 (where BLUEPRINT keeps its work): Deferred to the BLUEPRINT redesign (2026-12-03): D-1030.
+- 2026-12-03, item 67 (which templates each installation offers; the launch command decides what runs; study after the demo; question 1 read as "not now" by an agent, to confirm; question 2 is item 71): Recorded (2026-12-03): D-1031.
+- 2026-12-03, item 69 (the session copy: points 1 to 3 kept as built; point 4, the session as a sandbox, consequences in item 70): Recorded (2026-12-03): D-1032, D-1033.
+- 2026-12-03, item 60 (the example-data file: a YAML file `<template id>.data.yaml` next to the template, option a): Recorded (2026-12-03): D-1022.
+- 2026-12-03, item 62 (the session zip carries the template copy now, as a small slice before W4, option a): Recorded (2026-12-03): D-1023.
+- 2026-12-03, item 63 (W4 raises the session format number to 10; the earlier sessions are deleted by an agent, option a): Recorded (2026-12-03): D-1024.
+- 2026-12-03, item 64 (BLUEPRINT edits draft templates, with sessions; exports a production template after validation; answer: the session holds the recipe): Recorded (2026-12-03): D-1025.
+- 2026-12-03, item 66 (a session made before the versions were recorded is refused, option b): Recorded (2026-12-03): D-1026.
+- 2026-12-03, item 68 (every template, fixture and test-data folder must work under the new mechanism; the four options are replaced): Recorded (2026-12-03): D-1027.
+
+- 2026-12-02, fourth round, item 59 (the coordinator gives Eve the exact folders for the old sessions and id logs; she deletes them): Recorded (2026-12-02): D-1009.
+- 2026-12-02, fourth round, item 55 (deleting the only copy: the words name what goes and say the template and the user's own files stay): Recorded (2026-12-02): D-1008.
+- 2026-12-02, fourth round, item 52 (the data file is named in a deployment setting that an environment variable can override): Recorded (2026-12-02): D-1007.
+- 2026-12-02, fourth round, item 50 (a new session on other main data starts from the template in the list): Recorded (2026-12-02): D-1006.
+- 2026-12-02, fourth round, item 58 (S7, the metadata update of a session, is built before the demo; overrides the recommendation b): Recorded (2026-12-02): D-1005.
+- 2026-12-02, fourth round, item 57 (the export warns above the zip limit of 500 MB, monitored): Recorded (2026-12-02): D-1004.
+- 2026-12-02, fourth round, item 56 (the 20 sessions and total size limits are a warning only): Recorded (2026-12-02): D-1003.
+- 2026-12-02, fourth round, item 54 (the session's recipe copy is checked at every opening): Recorded (2026-12-02): D-1002.
+- 2026-12-02, fourth round, item 53 (very large data is always copied into the session, with the growth warning): Recorded (2026-12-02): D-1001.
+- 2026-12-02, fourth round, item 51 (source.type stays in the recipe; to be reviewed later): Recorded (2026-12-02): D-1000.
+- 2026-12-02, fourth round, item 49 (one session per recipe and the exact same set of data files): Recorded (2026-12-02): D-0999.
+- 2026-12-02, fourth round, item 44 (the joined-table tag marks only the joins the app does not follow): Recorded (2026-12-02): D-0998.
+- 2026-12-02, third round, item 19 (a missing recipe copy at Restore: refused; the export carries the recipes): D-0980 (confirms D-0960).
+- 2026-12-02, third round, item 22 (what the session export carries: recipe and TSV data, no tick, size warning above a limit): D-0981.
+- 2026-12-02, third round, item 23 (deleting a session deletes its id log): D-0982.
+- 2026-12-02, third round, item 24 (the id log of a session is carried in its zip): D-0983.
+- 2026-12-02, third round, item 25 (all previous sessions and id logs are removed): D-0984.
+- 2026-12-02, third round, item 26 (the ids of a metadata update: the union of D-0572): D-0985.
+- 2026-12-02, third round, item 27 (the set of ids of a session does not change in an update): D-0986.
+- 2026-12-02, third round, item 28 (re-measured rows and steps set aside: on the card and in Data Import): D-0987.
+- 2026-12-02, third round, item 30 (empty text wording in the Filters dialog: kept; empty-list case open): D-0988.
+- 2026-12-02, third round, item 38 (Gallery picture fingerprints: rewritten now, pixels identical): D-0989.
+- 2026-12-02, third round, item 39 ("Method source" is the Gallery info label): D-0990.
+- 2026-12-02, third round, item 40 (the right panel follows the mode after a round trip): D-0991.
+- 2026-12-02, third round, item 41 (the Step to create switch kept only for a round trip to another space): D-0992.
+- 2026-12-02, third round, item 42 (a value typed in the add-row form kept on a round trip): D-0993.
+- 2026-12-02, third round, item 43 (growth limits 10 GB and 20 sessions, settable in the deployment file): D-0994 (replaces D-0932 and D-0943 on the numbers); refined by D-0997 (10 GB is the total of all the app's storage).
+- 2026-12-02, third round, item 45 ("All rows" and the folded data panel kept at a recipe change; verify with the session change): D-0995.
+- 2026-12-02, third round, item 46 (trimming of ids stays the recipe's strip; confirms D-0952): D-0996.
+- 2026-12-02, item 48 (before the demo: the coordinator merges task/session-d5 and writes the design page for D-0954, no code): D-0957.
+- 2026-12-02, item 29 (is "update to the current recipe" part of S7: for now no update, reconsider later): D-0958 (deferred, see "Deferred after 2 - DEMO").
+- 2026-12-02, item 18 (session format number and the copy of the recipe: a session works on its own copy; an imported session of another app or engine version is refused for now): D-0954, D-0955, D-0956.
+- 2026-12-02, item 16 (ids that differ only by capitals or spaces: the app warns, never changes an id; the checks also warn about capitals): D-0951 (after D-0946).
+- 2026-12-02, item 13 (HOME does not reopen the last session by itself after a reload; the user presses Restore): b; D-0950 (replaces D-0849 on this point).
+- 2026-12-02, item 12 (the lookup of a session keeps reading the session registers): a; D-0949.
+- 2026-12-02, item 14 (tag of a joined table: the tables in join order, with the kind of each join; answered in chat): c + d; D-0948.
+- 2026-12-02, second round, item 17 (Restore on an edited recipe: a restored session runs on its kept copy, Blueprint not part of it): option c, now; D-0947.
+- 2026-12-02, second round, item 16 (trimming spaces around ids; reading PROVISIONAL, question back open): D-0946.
+- 2026-12-02, second round, item 15 (session names and the refusal of old files): a, as built; D-0945.
+- 2026-12-02, second round, item 11 (Restore and Delete per session; maintenance panel is SESSION-REGISTER-S11): a, as built; D-0944.
+- 2026-12-02, second round, item 10 (growth notices: keep the limits of D-0932 and the words): a; D-0943.
+- 2026-12-02, second round, item 9 (which deployments load Blueprint): b, no change to the deployment files now; D-0942.
+- 2026-12-02, second round, item 7 (data-import test: wrap the engine's read errors, then narrow the test): D-0941.
+- 2026-12-02, second round, item 4 (times written by the app: local time with offset kept): D-0940.
+- 2026-12-02, item 1 (deleting a session's stored files): A, consistent with D-0722; D-0931.
+- 2026-12-02, item 2 (growth notices, limits set in the deployment file; reading "10 G" as 10 sessions PROVISIONAL): D-0932.
+- 2026-12-02, item 3 (Gallery texts shown after the demo, from Tuesday 2026-12-08): D-0933.
+- 2026-12-02, item 5 (recommendations for CLAUDE.md, .aiignore, reports, Gallery pictures; superseded decisions are not current context): D-0934; the UML order of the same day: D-0939.
+- 2026-12-02, item 6 (limits of the test machine, page eve-test-env.md confirmed; headless threshold stays load below 10): D-0935.
+- 2026-12-02, item 8 (Gallery info fields: option b, contact required; brings forward the guide and the issue templates of D-0913): D-0937.
+- 2026-12-02, item 37 (HOME returns to its previous open state after a visit to Gallery; fix now): D-0938.
+- 2026-12-01, the D5 points of the session review (not questions; source: `tmpAI/reports/session-d5_builder.md`): D5 (b), carrying steps to other data, refused by her on 2026-11-28 (ledger D-0712: option C refused); D5 (c), where a session's data lives, answered by S5 (D-0720: the app keeps a copy of each upload); D5 (d), a running session follows a change of data or recipe, built by S1 (test `app/tests/test_steps_cannot_mix_live.py`); D5 (e), the metadata update, is slice S7: items 26 to 29.
+- 2026-12-01, lost questions recovered (the cleanup of commit e84bfcc6 had removed them; texts from git 9b6083ba^ and 538f9053): Q-050 d, map colours: D-0898 (refined by D-0916, D-0925, D-0926). Q-050 f, range line: the principle is D-0915 (it must never say something false); the cause and the fix are open as task RANGE-LINE-CAUSE-1 (merged 28df5dd1). N-1, a table with plot data: D-0877 (D-0808 is the earlier line; the part that shows a table's own plot stays not built). N-6, Gallery after HOME: timing D-0895 (the big HOME and GALLERY changes before the demo); each changed picture is shown to her first, D-0892.
 - 2026-12-01 night: unique recipe id, option a now, option b planned (D-0923, D-0924); red places are editable (D-0925); hover and keyboard focus get an outline (D-0926); column drop refused when a later step or plot reads the column (D-0927, replaces in part D-0371).
 - 2026-12-01 evening: H-10 recipe id in the stored file name kept, unique id needed (D-0914); range line must never say something false, cause open as a task (D-0915); lineage map legend, colours and layout (D-0916); Gallery info view like HOME info, the field list open (D-0917); virulence per-sample form in the bar plot's own tier 3 (D-0918); violins trimmed to the real values (D-0919); the same reason at all places, information at deletion (D-0920); lollipop kept, fill colour on the simple box plot (D-0921); ledger history test, option a with a note (D-0922).
 - 2026-12-01: Gallery data and the list of Gallery changes (D-0896 build scope: HOME and GALLERY now, BLUEPRINT and TEST_LAB deferred); read-only source files (D-0898, D-0899); Gallery review examples kept, steps where the data needs them, tags, log2 for MIC box and violin (D-0900 to D-0904); virulence bar plot without colour by gene, genes joined alphabetically, only the 11 APEC/STEC genes (D-0905, D-0906); demo recipes FIG-1 and CGM-1 (D-0907 to D-0910); D-2 two isolate columns (D-0911); D-3 (D-0912); D-4 (D-0913); the H-9 full join study (D-0897); the metadata repeated id refused in the file (D-0888); H-1 audit entry redesign and audit log before the demo (D-0886); H-2 (D-0887); H-3 (D-0888); H-4 virulence count (D-0889); H-5 several places, one at a time to view (D-0890); H-6 withdrawn (D-0891); H-7 Gallery axes and labels (D-0892); H-8 filter form stays in the left panel (D-0893); the logs stay in the app folder (D-0894, Q-039); the testing folder move before the demo (D-0895, Q-050 a); the agents read `USER_DIRECTORY/` read only (D-0882); which extras go before the demo (Q-050 b, built, D-0883); D-0884 and D-0885 (their wording is in the ledger, not re-checked in this pass).
@@ -102,4 +224,20 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-01 night, after D-0927: open questions 7 (items 1 to 7 above); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 927 (EVE 909, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
+2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
+
+Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
+
+2026-12-03 (fifth round): 31, 32, 36, 47 recorded (D-1037 to D-1040). No open question.
+
+2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
+
+2026-12-02, fourth round: 12 items answered (44, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59), recorded as D-0998 to D-1009 (D-0998 was already recorded). Open questions 9: section 1 Blocking 0; section 2 Recipe for the demo 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 1009 (EVE 990, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
+
+2026-12-02, after the coordinator's addition: item 43 refined by D-0997 (10 GB is the total of all the app's storage, 20 sessions, both settable); item 44 has its options; new items 49 to 59 (section 3, HOME): open questions 21 (section 1: 0; section 3: 12, items 44 and 49 to 59; section 4: 0; section 7: 9). Ledger total 997 (EVE 978, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
+
+2026-12-02, third round: 17 items answered (19, 22 to 28, 30, 38 to 43, 45, 46), recorded as D-0980 to D-0996 (the state of the counts is the paragraph above).
+
+2026-12-02, after the reorganisation into the sections 1 to 7 (items 12, 13, 14 and 16 moved to the answered index; item 18 answered in its main part by D-0954, its sub-question open; new items 44 to 48): open questions 27 (items 18, 29 and 48 closed later the same day by D-0956, D-0958 and D-0957; moved to the answered index). Section 1 Blocking 4 (26, 27, 28, 38); section 2 Recipe for the demo 0; section 3 HOME 13 (19, 22, 23, 24, 25, 30, 40, 41, 42, 43, 44, 45, 46); section 4 GALLERY 1 (39); section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 958 (EVE 940, AGENT 13, NOT STATED 2, REVIEW SESSION 4), with D-0955 to D-0958 added.
+Before that, 2026-12-02, after D-0947 (second round: items 4, 7, 9, 10, 11, 15 and 17 answered and moved to the answered index; items 12, 13, 14 and 16 stay open with a line "In progress"): open questions 29 (items 12 to 14, 16, 18 to 36 and 38 to 43). Before that, 2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).

@@ -251,17 +251,17 @@ def test_a_declared_float_join_key_merges_identifiers_that_differ_in_the_files(t
     # identifiers "001", "1" and "1.0" of the files into the same number, so three samples become one key and the join
     # returns more rows than samples (3 x 3 = 9 for 3 samples). The engine does not change the declared type; the
     # checker advises against a float key (J13, test_recipe_check_join_keys.py) and the shipped templates declare text.
-    # The frames come from the real ingestion (`DataIngestor.ingest`) with the type declared in the schema, not from
+    # The frames come from the real ingestion (`ingest`) with the type declared in the schema, not from
     # a reader override: real ingestion accepts the three texts as Float64 without a message (checked by running).
-    from ingestion.ingestor import DataIngestor
+    from ingestion.ingestor import ingest
 
     def table(name, value):
         path = tmp_path / f"{name}.tsv"
         path.write_text(f"sample_id\t{value}\n001\t1\n1\t2\n1.0\t3\n")
-        schema = {"source": {"type": "local_tsv", "path": str(path)},
+        schema = {"source": {"type": "local_tsv"},
                   "input_fields": {"sample_id": {"type": "Float64"}, value: {"type": "Int64"}},
                   "null_values": [], "strip": False}
-        return DataIngestor(str(tmp_path)).ingest(name, schema)[0]
+        return ingest(path, name, schema)
 
     left, right = table("L", "n"), table("R", "year")
     assert left.collect()["sample_id"].dtype == pl.Float64

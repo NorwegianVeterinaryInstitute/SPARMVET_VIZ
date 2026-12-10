@@ -156,24 +156,27 @@ def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alon
     nodes = [step("T1:T", column="group", value="A", reason="keep group A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"),
              step("T3:p", column="sample_id", op="ne", value="s2", reason="s2 failed")]
     members, world = export(tmp_path / "audit", monkeypatch, nodes, in_audit=True)
-    assert [n for n in members if n.startswith("audit_recipe/")] == ["audit_recipe/tiny_audited.yaml"]
+    assert [n for n in members if n.startswith("audit_recipe/")] == ["audit_recipe/tiny_audit.yaml"]
     folder = tmp_path / "from_the_bundle"
     folder.mkdir()
-    (folder / "tiny_audited.yaml").write_bytes(members["audit_recipe/tiny_audited.yaml"])
-    recipe = yaml.safe_load(members["audit_recipe/tiny_audited.yaml"])
-    assert recipe["id"] == "tiny_audited" and "audit recipe of 'tiny'" in recipe["info"]["description"]
+    (folder / "tiny_audit.yaml").write_bytes(members["audit_recipe/tiny_audit.yaml"])
+    recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
+    assert recipe["id"] == "tiny_audit" and "audit recipe of 'tiny'" in recipe["info"]["description"]
     for node, words in zip(nodes, ("keep group A", "s1 failed", "s2 failed")):
         assert any(node["id"] in str(s.get("comment", "")) and words in str(s.get("comment", "")) for s in _all_steps(recipe)), f"the step {node['id']} is visible with its reason"
+    # W5 (D-0967): the audit recipe names no data file; its data is listed next to it (here the world's own files) to run it alone
+    listing = (world.data_analysis_recipes_dir / "tiny.data.yaml").read_text().replace("recipe_id: tiny\n", "recipe_id: tiny_audit\n", 1)
+    (folder / "tiny_audit.data.yaml").write_text(listing)
     clear_data_analysis_recipe_cache()
-    fresh = DataOrchestrator(folder, world.data_dir)
+    fresh = DataOrchestrator(folder, example_base=world.data_dir)
     anchors = tmp_path / "alone"
-    t1_c = fresh.materialize_tier1("tiny_audited", "C", anchors / "C.parquet").collect()
-    t2_c = fresh.materialize_tier2("tiny_audited", "C", anchors / "C.parquet").collect()
-    plot = fresh.materialize_tier3("tiny_audited", "p", anchors).collect()
+    t1_c = fresh.materialize_tier1("tiny_audit", "C", anchors / "C.parquet").collect()
+    t2_c = fresh.materialize_tier2("tiny_audit", "C", anchors / "C.parquet").collect()
+    plot = fresh.materialize_tier3("tiny_audit", "p", anchors).collect()
     as_text = lambda frame: frame.with_columns(pl.all().cast(pl.String))
     assert as_text(t1_c).equals(tsv(members, "C/T1_data_audited.tsv")) and as_text(t2_c).equals(tsv(members, "C/T2_data_audited.tsv"))
     assert as_text(plot).equals(tsv(members, "C/T3_data_p.tsv")), "the table of the plot, from the audit recipe alone, is the exported T3 file"
-    assert load_data_analysis_recipe(folder / "tiny_audited.yaml").raw["id"] == "tiny_audited"
+    assert load_data_analysis_recipe(folder / "tiny_audit.yaml").raw["id"] == "tiny_audit"
     clear_data_analysis_recipe_cache()
 
 
@@ -190,9 +193,9 @@ def test_the_readme_and_the_report_say_where_the_audit_recipe_is_and_what_runnin
     members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     for text in (readme, report):
-        assert "audit_recipe/tiny_audited.yaml is the audit recipe of 'tiny'" in text
+        assert "audit_recipe/tiny_audit.yaml is the audit recipe of 'tiny'" in text
         assert "a recipe like any other" in text and "gives the audited tables and plots of this export" in text
-    assert "audit_recipe/<id>_audited.yaml" in readme.split("Contents:")[1]
+    assert "audit_recipe/<id>_audit.yaml" in readme.split("Contents:")[1]
 
 
 def test_no_audit_recipe_in_an_export_with_no_step_or_made_in_exploration_mode(tmp_path, monkeypatch):

@@ -64,8 +64,8 @@ Runs the Tier 1 wrangling path from a data analysis recipe against a dataset. Mi
 
 # Override data source
 ./.venv/bin/python libs/transformer/tests/debug_wrangler.py \
-    --data-analysis-recipe config/data_analysis_recipes/pipelines/my_pipeline.yaml \
-    --data assets/test_data/my_data_analysis_recipe/
+    --data-analysis-recipe testing/recipes/my_pipeline.yaml \
+    --data testing/data/my_data_analysis_recipe/
 
 # Write output TSV
 ./.venv/bin/python libs/transformer/tests/debug_wrangler.py \
@@ -82,7 +82,8 @@ Runs the Tier 1 wrangling path from a data analysis recipe against a dataset. Mi
 | Argument | Required | Default | Description |
 |---|---|---|---|
 | `--data-analysis-recipe` | Yes | — | Path to YAML data analysis recipe |
-| `--data` | No | data analysis recipe `source.path` | Override data source directory |
+| `--data` | No | the file the example-data file lists | Read this TSV instead (the recipe names no data file, W5) |
+| `--base` | No | `.` | The folder the paths of the example-data file are relative to |
 | `--output` | No | `tmp/` | Output path for the materialized TSV |
 | `--tier` | No | `all` | Which tier to run: `tier1`, `tier2`, `all` |
 
@@ -94,12 +95,12 @@ Runs the full Layer 2 assembly: ingests all datasets, applies Tier 1 wrangling, 
 
 ```bash
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
-    --data-analysis-recipe config/data_analysis_recipes/pipelines/my_pipeline.yaml
+    --data-analysis-recipe testing/recipes/my_pipeline.yaml
 
 # Override data directory
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
     --data-analysis-recipe my_pipeline.yaml \
-    --data assets/test_data/my_data_analysis_recipe/
+    --data testing/data/my_data_analysis_recipe/
 
 # Write output to a specific directory
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
@@ -117,7 +118,7 @@ Runs the full Layer 2 assembly: ingests all datasets, applies Tier 1 wrangling, 
 | Argument | Required | Default | Description |
 |---|---|---|---|
 | `--data-analysis-recipe` | Yes | — | Path to pipeline data analysis recipe YAML |
-| `--data` | No | `assets/test_data/` | Override source data directory |
+| `--data` | No | `testing/data/` | Override source data directory |
 | `--output` | No | `tmp/` | Output directory (or file path — parent dir is used) |
 | `--tmp` | No | `tmp/` | Alias for `--output` |
 

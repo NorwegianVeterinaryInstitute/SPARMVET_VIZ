@@ -1,90 +1,82 @@
-# SPARMVET-VIZ — Production Container
+# SPARMVET-VIZ demo image: HOME and GALLERY, the demo configuration and recipes, the documentation (offline). Issue #90, part of #93.
 #
-# Includes:
-#   - Python 3.12 + all app dependencies (from pyproject.toml)
-#   - Quarto (for report rendering: HTML, PDF, DOCX)
-#   - LuaLaTeX via texlive-luatex (for PDF output)
-#   - Pandoc (bundled with Quarto)
+# This file is not built from the root of the repository. Its build context is the folder that
+#   ./.venv/bin/python assets/scripts/build_portable_release.py --flavour container --image sparmvet-demo:<tag>
+# lays out from the one list of what ships (release/profile.toml, flavour "container") together with requirements.txt, the locked
+# libraries of uv.lock with the hash of every wheel. So the image holds exactly what the zip of the portable release holds, and no
+# second list of files exists. Built from the root of the repository this file stops at the first COPY (there is no requirements.txt there).
+# Steps and the commands to run the image: docs/deployment/portable_release.qmd (users), docs/deployment/release_howto.qmd (makers).
 #
-# --- Source ---
-# Currently the repo is COPY'd into the image at build time.
-# TODO: switch to a tagged release once a release workflow exists, e.g.:
-#   ARG REPO_TAG=v1.0.0
-#   RUN git clone --depth 1 --branch ${REPO_TAG} \
-#       https://github.com/your-org/sparmvet-viz.git /app
-# For now: docker build -t sparmvet-viz:latest -f assets/containers/Dockerfile .
-# (run from repo root so the build context is the full repo)
+# Folders inside the container (each can be a mount):
+#   /sparmvet/app        the app (do not mount)
+#   /sparmvet/my_data    sessions, saves, uploaded data, logs and exports: mount it, or they are lost when the container is removed
+#   /sparmvet/recipes    the recipes; an empty folder is filled with the demo recipes at the start
+#   /sparmvet/settings   optional: put sparmvet_settings.yaml here (or set SPARMVET_DEPLOYMENT) to replace the built-in settings
 #
-# --- Run (filesystem connector, developer app features) ---
-#   docker run --rm -p 8001:8001 \
-#     -v /data/my_data_analysis_recipe:/data \
-#     -e SPARMVET_DEPLOYMENT=/data/deployment.yaml \
-#     sparmvet-viz:latest
-#
-# --- Run (pipeline mode, static app features, data injected via volume) ---
-#   docker run --rm -p 8001:8001 \
-#     -v /pipeline/output:/pipeline/output:ro \
-#     -v /pipeline/config:/app/config/deployment/pipeline:ro \
-#     -e SPARMVET_DEPLOYMENT=/app/config/deployment/pipeline/deployment.yaml \
-#     -e SPARMVET_APP_FEATURES=/app/config/app_features/pipeline-static.yaml \
-#     sparmvet-viz:latest
+# The label image.licenses names the licence of OUR software only (Apache-2.0, copyright 2026 Norwegian Veterinary Institute: /sparmvet/app/LICENSE and NOTICE).
+# The third-party parts keep their own licences: /sparmvet/app/THIRD_PARTY_LICENSES/README.md (the Python packages, Quarto and its programs, the vendored JavaScript),
+# /sparmvet/app/DATA_SOURCES.md (the example data), and for the Debian base /usr/share/doc/<package>/copyright and the Python licence /usr/local/lib/python3.14/LICENSE.txt.
+# The label image.source tells ghcr.io which repository the package belongs to (the package is linked to it).
+# The base image is pinned by its digest (the index of python:3.14-slim, Python 3.14, Debian). To move to a newer one:
+#   skopeo inspect --raw docker://docker.io/library/python:3.14-slim | sha256sum      (then write the new digest below and rebuild)
+FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
-FROM python:3.12-slim
+ARG APP_VERSION=unknown
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.title="SPARMVET-VIZ demo" \
+      org.opencontainers.image.description="SPARMVET-VIZ demo: HOME and GALLERY, the demo recipes, the documentation" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_COMMIT}" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.vendor="Norwegian Veterinary Institute" \
+      org.opencontainers.image.documentation="https://github.com/evezeyl/SPARMVET_VIZ/tree/main/docs/deployment" \
+      org.opencontainers.image.source="https://github.com/evezeyl/SPARMVET_VIZ" \
+      io.github.evezeyl.sparmvet.third-party-licenses="/sparmvet/app/THIRD_PARTY_LICENSES/README.md"
 
-# ── System dependencies ───────────────────────────────────────────────────────
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    wget \
-    ca-certificates \
-    # LaTeX for Quarto PDF rendering
-    texlive-luatex \
-    texlive-fonts-recommended \
-    texlive-fonts-extra \
-    texlive-plain-generic \
-    texlive-latex-extra \
-    lmodern \
-    # SVG→PDF transcoding for Quarto PDF output (rsvg-convert)
-    librsvg2-bin \
-    # libGL for plotnine/matplotlib SVG/PDF backends
-    libgl1-mesa-glx \
-    libglib2.0-0 \
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONNOUSERSITE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/tmp/sparmvet-home \
+    XDG_CACHE_HOME=/tmp/sparmvet-home/.cache \
+    XDG_CONFIG_HOME=/tmp/sparmvet-home/.config \
+    XDG_DATA_HOME=/tmp/sparmvet-home/.local/share \
+    MPLCONFIGDIR=/tmp/sparmvet-home/matplotlib
+
+# Any user id (D-1099: OpenShift, Galaxy, `--user`, `--userns keep-id`): the home folder, the cache, config and data folders of the programs (Quarto, Deno, the headless browser, the plot library) are all
+# below /tmp/sparmvet-home, which allows everyone below; the start makes the folders that are missing (release/container_start.py, ensure_runtime_folders), also on a tmpfs /tmp of a read-only image.
+# The system libraries of the headless browser that draws the diagram of the PDF and Word reports (D-1106: chromium/, Google's chrome-headless-shell; it links these Debian
+# libraries and reads fonts through fontconfig, so a font is needed for the text of the diagram: the DejaVu font that chromium/fonts brings, see release/chromium.toml [fonts]; fonts-liberation, SIL OFL licence, stays as the image's own font). They are Debian packages from the base image's own
+# repository, installed at build time (needs the internet then, like pip); nothing is installed when the container runs. The licence of each is /usr/share/doc/<package>/copyright.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0t64 \
+       libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libxkbcommon0 libasound2t64 fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
-# ── Quarto ────────────────────────────────────────────────────────────────────
-# Pin version for reproducibility; update as needed.
-ARG QUARTO_VERSION=1.8.27
-RUN wget -qO /tmp/quarto.deb \
-    "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.deb" \
-    && dpkg -i /tmp/quarto.deb \
-    && rm /tmp/quarto.deb
+# The locked libraries first (this layer is reused until the lock changes). Every wheel is checked against its hash; only wheels, nothing is compiled.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt \
+    && python -m compileall -q -j 0 --invalidation-mode checked-hash /usr/local/lib/python3.14/site-packages
 
-# ── App ───────────────────────────────────────────────────────────────────────
-WORKDIR /app
+# The app: everything the build context holds (the context is the release profile's list, never the repository).
+COPY . /sparmvet/app
+RUN python -m compileall -q -j 0 --invalidation-mode checked-hash /sparmvet/app/app /sparmvet/app/libs \
+    && rm /sparmvet/app/Dockerfile \
+    && mkdir -p /sparmvet/my_data /sparmvet/recipes /sparmvet/settings /tmp/sparmvet-home \
+    && chmod 0777 /sparmvet/my_data /sparmvet/recipes /tmp/sparmvet-home \
+    && groupadd --gid 10001 sparmvet \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sparmvet
 
-# Copy the full repo (build context = repo root)
-# TODO: replace with `git clone --depth 1 --branch <tag>` once releases exist
-COPY . .
-
-# Install external dependencies from root pyproject.toml,
-# then install all local libs (each has its own pyproject.toml).
-# pip resolves versions once; no manual dependency list to maintain.
-# REVIEW : verify if it uses the toml files for dependencies
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir . \
-    && pip install --no-cache-dir \
-        libs/viz_factory \
-        libs/viz_gallery \
-        libs/transformer \
-        libs/ingestion \
-        libs/generator_utils \
-        libs/utils \
-        libs/connector
-
-# ── Runtime ───────────────────────────────────────────────────────────────────
-ENV PYTHONPATH=/app
-
-# REVIEW : does this allows the user to map to another port 
-EXPOSE 8001
-
-CMD ["python", "-m", "shiny", "run", "app/src/main.py", \
-     "--host", "0.0.0.0", "--port", "8001"]
+# Not root (uid 10001). A mounted folder must be writable by the user the container runs as: run it as your own user
+# (rootless podman: --userns=keep-id:uid=10001,gid=10001; docker on Linux: --user "$(id -u):$(id -g)"; Fedora and RHEL also need :Z after each
+# mounted folder). The start text says so when the folder is not writable. Without any mount, any user works: the folders /sparmvet/my_data and /sparmvet/recipes allow everyone.
+USER 10001:10001
+WORKDIR /sparmvet/app
+EXPOSE 8000
+# Isolation (D-1081): the app runs only with the Python and the libraries inside the image. -I = no user site-packages (Apptainer binds the home of the
+# computer, and its ~/.local would otherwise come first), no PYTHONPATH and no PYTHONHOME from the host, nothing from the current folder; -X utf8, -B and -u
+# are the three settings -I would otherwise ignore from the variables above. PYTHONNOUSERSITE above covers the programs the app starts.
+ENTRYPOINT ["python", "-I", "-X", "utf8", "-B", "-u", "/sparmvet/app/container_start.py"]

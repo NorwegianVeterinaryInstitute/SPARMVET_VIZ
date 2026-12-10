@@ -38,6 +38,7 @@ GALLERY is read-only from the analysis perspective — it does not run analyses 
 | **Search** | Search by name, tag, plot type, data type, or keyword |
 | **Preview** | See a rendered example plot for an example (using bundled sample data) |
 | **Inspect example** | View the example's description, required columns, dependencies, and the raw data analysis recipe YAML |
+| **Info and contact** | The Info panel (left sidebar, like HOME's) shows name, description, contact (a link to the repository's issues), submission date and the method source of the example shown (D-0937, built; words PROVISIONAL) |
 | **Copy example YAML** | Copy the data analysis recipe snippet to use as a starting point in BLUEPRINT |
 
 ### Community / Contribution

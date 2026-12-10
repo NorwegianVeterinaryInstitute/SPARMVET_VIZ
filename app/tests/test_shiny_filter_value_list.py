@@ -25,6 +25,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -42,8 +43,8 @@ def _free_port() -> int:
 def long_app():
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "long.tsv").write_text("sample_id\tgrp\tname\n" + "".join(f"s{i}\tg{i % 3}\tname_{i:06d}\n" for i in range(N)), encoding="utf-8")
-    schema = minimal_schema("./tmpAI/browser_filter_value_list/long.tsv", {"sample_id": "String", "grp": "String", "name": "String"},
-                            entity_key="sample_id")
+    schema = minimal_schema({"sample_id": "String", "grp": "String", "name": "String"},
+                            entity_key="sample_id", label='long')
     schema["description"] = "One row per sample, a name that is different for every row."
     plot = minimal_plot("long", {"x": "grp"}, [{"name": "geom_bar", "params": {}}], label="Per group")
     plot["description"] = "The number of samples per group."
@@ -55,7 +56,9 @@ def long_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "long.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "long.data.yaml").write_text(example_data_text("long", {"long": "./tmpAI/browser_filter_value_list/long.tsv"}), encoding="utf-8")
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir(exist_ok=True)

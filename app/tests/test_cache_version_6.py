@@ -206,7 +206,7 @@ REPO = Path(__file__).resolve().parents[2]
 def _deployment(tmp_path):
     root = tmp_path / "dep_data"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     path = tmp_path / "dep.yaml"
@@ -311,10 +311,10 @@ def test_a_session_of_version_5_restores_and_its_tables_are_rebuilt_from_the_rec
     entry = w.data_analysis_recipes_dir / "tiny.yaml"
     sha = SessionManager.compute_data_analysis_recipe_sha256(entry)
     files = {"T": {"path": str(w.data_file), "sha256": SessionManager.compute_data_batch_hash({"T": w.data_file})}}
-    session_id = sm.ensure_register("tiny", sha, files)["session_id"]
+    session_id = sm.ensure_register("tiny", files)["session_id"]
     monkeypatch.undo()                                    # now version 6
     clear_data_analysis_recipe_cache()
-    assert sm.ensure_register("tiny", sha, files, prefer=session_id)["session_id"] == session_id      # the same session: the cache version is in no session id
+    assert sm.ensure_register("tiny", files, prefer=session_id)["session_id"] == session_id      # the same session: the cache version is in no session id
     assert len(w.build()) == 3 and w.stored_key() != old_key
 
 

@@ -19,6 +19,8 @@ from app.src.bootloader import bootloader
 from app.modules.recipe_start import recipe_choice
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
+from app.modules.recipe_copy import CopyOpener
+from app.modules.session_data import remove_intake
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.modules.engine_registry import PlotEngines
@@ -86,6 +88,9 @@ def server(input, output, session):
 
     # GATE-GAP-1: the gate version, published by recipe_gate_handlers (it checks the load gate when the user chooses a recipe or enters a user space, ADR-094, D-0768: no periodic check); active_cfg depends on it
     recipe_gate_version = reactive.Value(0)
+    # W2: raised whenever this view moves to another session's flat copy of its template (`DataOrchestrator.set_recipe_run`: the sync, a Restore): `active_cfg` and every reader of the
+    # recipe look again. The orchestrator holds the run; this value only says "it changed".
+    recipe_run_version = reactive.Value(0)
     # The recipe HOME is showing (or opening) in this session: written by the opening and by the selector, read by the gate follower so that a recipe
     # refused on the very first screen (the selector value has not reached the server yet) is still named in the "no longer passes its checks" notice.
     shown_recipe = reactive.Value(None)
@@ -94,19 +99,18 @@ def server(input, output, session):
     @reactive.Calc
     def active_cfg():
         recipe_gate_version()
+        recipe_run_version()
         # When the selector is hidden the deployment (or SPARMVET_DATA_ANALYSIS_RECIPE) names the data analysis recipe;
         # fall back to the data_analysis_recipe_id widget only when the selector is visible.
         data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         # issue #38 and GATE-GAP-1: none, or a recipe that is not usable (it failed the load gate): an empty stand-in; every
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
-        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, session_files=orchestrator.session_files(data_analysis_recipe_id))
+        return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, orchestrator)      # W2: the session's flat copy of the template
 
-    orchestrator = DataOrchestrator(
-        data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-        raw_data_dir=bootloader.get_location("raw_data"),
-        data_lookup=bootloader.data_lookup,
-        imports_dir=bootloader.get_imports_dir(),
-    )
+    def _new_orchestrator():
+        return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"), imports_dir=bootloader.get_imports_dir(),
+                                pipeline_data=bootloader.pipeline_data)
+    orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
     # plot engine its entry or its recipe names (D-0219); today that is the plotnine factory.
@@ -146,7 +150,10 @@ def server(input, output, session):
     source_table = reactive.Value(None)
 
     # Session manager — Location 4 from connector
-    session_manager = SessionManager(bootloader.get_location("user_data"))
+    session_manager = SessionManager(bootloader.get_location("user_data"), growth_limits=bootloader.get_session_growth_limits())
+    orchestrator.copy_opener = CopyOpener(session_manager)      # W2 (D-0954, D-0975): every read of a recipe in this view is the session's flat copy of the template
+    orchestrator.intake_dir = session_manager.new_intake_dir()     # W4a (D-1034): this view's uploads and fresh template copy wait here until their session folder exists
+    session.on_ended(lambda: remove_intake(orchestrator.intake_dir))      # scratch of this view only (a new page reads the recipe's own data until a Restore, D-0950)
     _start_warning = session_manager.start_warning()
     if _start_warning:
         # D-0581: a warning, not a stop. One plain line, shown once (an Effect with no reactive reads: the notifier
@@ -208,7 +215,32 @@ def server(input, output, session):
     # HOME follows the load gate: the check on a choice, the recipe selector and its notes (GATE-GAP-1)
     _define_recipe_gate_server(input, output, session, bootloader=bootloader, safe_input=_safe_input,
                                recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe,
-                               session_files_of=orchestrator.session_files)
+                               orchestrator=orchestrator)
+
+    # W2: the line that says the session runs on its copy of the template
+    from app.handlers.recipe_run_handlers import define_server as _define_recipe_run_server
+    _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input,
+                              recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
+
+    # D-1058: the sessions of the chosen template are listed, never opened by themselves
+    from app.handlers.session_list_handlers import define_server as _define_session_list_server
+    _define_session_list_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
+
+    # W7: the notice that the template changed since the session took its copy, and "Keep my copy"
+    from app.handlers.template_notice_handlers import define_server as _define_template_notice_server
+    _define_template_notice_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                   recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
+
+    # W4b: before the first run on a template's example data, "Replace it" or "Continue" (D-0967)
+    from app.handlers.example_data_handlers import define_server as _define_example_data_server
+    _define_example_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version, notification_log=notification_log)
+
+    # W6: a pipeline deployment hands its data to the session with no question (D-0974, D-0976, D-1007)
+    from app.handlers.pipeline_data_handlers import define_server as _define_pipeline_data_server
+    _define_pipeline_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+                                 data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version)
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
@@ -239,6 +271,7 @@ def server(input, output, session):
         recipe_gate_version=recipe_gate_version,
         shown_recipe=shown_recipe,
         audit_initials=audit_initials,
+        recipe_run_version=recipe_run_version,
     )
 
     # Pipeline Audit: the recipe's tier 2 steps and the audit steps that were added (requires t3_sandbox_enabled)
@@ -265,7 +298,7 @@ def server(input, output, session):
             input, output, session,
             bootloader=bootloader,
             wrangle_studio=wrangle_studio,
-            orchestrator=orchestrator,
+            orchestrator=_new_orchestrator(),      # W2: BLUEPRINT edits TEMPLATES (D-0847, D-0848): its own orchestrator, with no session copy, reads the template it edits
             safe_input=_safe_input,
             includes_map=_includes_map,
             component_ctx_map=_component_ctx_map,

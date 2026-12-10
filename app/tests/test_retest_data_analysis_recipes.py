@@ -1,4 +1,4 @@
-"""The retest data analysis recipes in config/data_analysis_recipes/retest/ must keep working, with the numbers the retest
+"""The retest data analysis recipes in testing/recipes/retest/ must keep working, with the numbers the retest
 procedure (.claude/workflows/retest_procedure.md) tells the tester to expect.
 
 If this test fails, the procedure is wrong too: fix both.
@@ -19,8 +19,8 @@ from app.src.bootloader import Bootloader
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_ANALYSIS_RECIPES = ROOT / "config" / "data_analysis_recipes" / "retest"
-RAW = ROOT / "assets" / "test_data"
+DATA_ANALYSIS_RECIPES = ROOT / "testing" / "recipes" / "retest"
+RAW = ROOT / "testing" / "data"
 RETEST_RECIPES = ["retest_tier2", "retest_top_n_other", "retest_broken_header", "retest_bad_select_column"]
 
 # The file edits of the scripted walkthrough (RT-04, RT-05, RT-30, RT-31) are plain functions of the script. They are
@@ -38,7 +38,7 @@ def _fresh_cache():
 
 
 def orch():
-    return DataOrchestrator(DATA_ANALYSIS_RECIPES, RAW)
+    return DataOrchestrator(DATA_ANALYSIS_RECIPES)
 
 
 def t1(data_analysis_recipe, join, tmp_path):
@@ -51,18 +51,18 @@ def t2(data_analysis_recipe, join, tmp_path):
     return o.materialize_tier2(data_analysis_recipe, join, tmp_path / f"{join}.parquet", keys=o.compute_data_analysis_recipe_keys(data_analysis_recipe))
 
 
-def edited_copy(tmp_path, data_analysis_recipe, edit):
-    """A copy of the retest recipes in which one recipe is edited; the shipped files are not touched."""
+def edited_copy(tmp_path, data_analysis_recipe, edit, file_name=None):
+    """A copy of the retest recipes in which one recipe (or the file `file_name` of it, such as its example-data file) is edited; the shipped files are not touched."""
     copy = tmp_path / "retest"
     shutil.copytree(DATA_ANALYSIS_RECIPES, copy)
-    entry = copy / f"{data_analysis_recipe}.yaml"
+    entry = copy / (file_name or f"{data_analysis_recipe}.yaml")
     entry.write_text(edit(entry.read_text(encoding="utf-8")), encoding="utf-8")
     return copy
 
 
 def test_the_retest_recipes_are_the_ones_the_procedure_names():
     """A recipe added to or removed from the folder must be added to or removed from the procedure and this test."""
-    assert sorted(p.stem for p in DATA_ANALYSIS_RECIPES.glob("*.yaml")) == sorted(RETEST_RECIPES)
+    assert sorted(p.stem for p in DATA_ANALYSIS_RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml")) == sorted(RETEST_RECIPES)
     procedure = (ROOT / ".claude/workflows/retest_procedure.md").read_text(encoding="utf-8")
     for name in RETEST_RECIPES:
         assert f"`{name}`" in procedure, f"{name} is not named in the retest procedure"
@@ -118,7 +118,7 @@ def test_top_n_other_without_count_distinct_keeps_v1_v2_v3(tmp_path):
 
 def _result(copy, tmp_path):
     """Tier 1 and tier 2 of the join Result of an edited copy, and whether a tier 2 file was stored."""
-    o = DataOrchestrator(copy, RAW)
+    o = DataOrchestrator(copy)
     keys = o.compute_data_analysis_recipe_keys("retest_tier2")
     store = tmp_path / "store"
     store.mkdir()
@@ -162,15 +162,15 @@ def test_a_renamed_header_fails_the_build_and_names_the_dataset_and_the_column(t
 
 
 def test_rt30_edit_makes_the_recipe_pass_the_data_check(tmp_path):
-    assert validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_broken_header.yaml", RAW) != []
-    copy = edited_copy(tmp_path, "retest_broken_header", walkthrough.with_header_fixed)
-    assert validate_data_analysis_recipe_data(copy / "retest_broken_header.yaml", RAW) == []
+    assert validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_broken_header.yaml") != []
+    copy = edited_copy(tmp_path, "retest_broken_header", walkthrough.with_header_fixed, "retest_broken_header.data.yaml")      # W5: the path is in its example-data file
+    assert validate_data_analysis_recipe_data(copy / "retest_broken_header.yaml") == []
 
 
 # -- retest_bad_select_column (RT-31; it replaces retest_bad_output_field, retired with the schema output_fields) ----
 
 def test_a_select_step_with_a_misspelled_column_is_reported_with_the_message_of_the_engine():
-    problems = validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_bad_select_column.yaml", RAW)
+    problems = validate_data_analysis_recipe_data(DATA_ANALYSIS_RECIPES / "retest_bad_select_column.yaml")
     assert len(problems) == 1
     assert problems[0].location == "data_schemas.Genes"
     text = str(problems[0])
@@ -186,8 +186,8 @@ def test_the_misspelled_select_step_fails_the_build_too(tmp_path):
 
 def test_rt31_edit_makes_the_recipe_pass_the_data_check_and_keeps_the_three_columns(tmp_path):
     copy = edited_copy(tmp_path, "retest_bad_select_column", walkthrough.with_select_column_fixed)
-    assert validate_data_analysis_recipe_data(copy / "retest_bad_select_column.yaml", RAW) == []
-    o = DataOrchestrator(copy, RAW)
+    assert validate_data_analysis_recipe_data(copy / "retest_bad_select_column.yaml") == []
+    o = DataOrchestrator(copy)
     frame = o.materialize_tier1("retest_bad_select_column", "Genes_joined", tmp_path / "Genes_joined.parquet",
                                 keys=o.compute_data_analysis_recipe_keys("retest_bad_select_column")).collect()
     assert frame.columns == ["sample_id", "gene", "predicted_phenotype"]
@@ -205,7 +205,7 @@ def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_t
     (tmp_path / "home").mkdir()
     monkeypatch.chdir(ROOT)
     # The retest deployment as shipped, with its user folder moved out of the repository
-    deployment = yaml.safe_load((ROOT / "config/deployment/local/retest.yaml").read_text(encoding="utf-8"))
+    deployment = yaml.safe_load((ROOT / "testing/deployments/retest.yaml").read_text(encoding="utf-8"))
     deployment["locations"]["user_data"] = str(tmp_path / "user")
     path = tmp_path / "retest.yaml"
     path.write_text(yaml.safe_dump(deployment), encoding="utf-8")

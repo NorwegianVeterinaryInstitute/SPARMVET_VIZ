@@ -7,12 +7,14 @@ info:
   description: >-
     Shows individual measurements over time, one dot for each isolate, coloured by species.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/scatterplot.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 100 rows and 4 columns (id, date, growth_index, species).
-    source: {type: local_tsv, path: ./assets/gallery_data/point_simple/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

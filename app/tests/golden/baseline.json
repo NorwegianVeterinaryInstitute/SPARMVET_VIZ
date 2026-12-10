@@ -1,6 +1,5 @@
 {
  "polars": "1.40.1",
- "raw_data": "assets/test_data",
  "recipes": {
   "1_test_data_ST22_dummy": {
    "plots": {
@@ -94,7 +93,7 @@
      "rows": 126,
      "sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
     },
-    "plasmid_prevalence_by_country": {
+    "plasmid_by_country": {
      "columns": [
       "country:String",
       "country_n:UInt32",
@@ -948,5 +947,5 @@
    }
   }
  },
- "recipes_dir": "config/data_analysis_recipes/pipelines"
+ "recipes_dir": "testing/recipes"
 }

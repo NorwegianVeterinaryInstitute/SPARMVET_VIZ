@@ -7,7 +7,7 @@ import pytest
 
 from app.modules import validate_runner as vr
 
-RECIPE = Path(__file__).resolve().parents[2] / "config" / "data_analysis_recipes" / "pipelines"
+RECIPE = Path(__file__).resolve().parents[2] / "testing" / "recipes"
 
 
 def _any_recipe() -> str:

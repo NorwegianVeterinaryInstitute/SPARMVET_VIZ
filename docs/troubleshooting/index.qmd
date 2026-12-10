@@ -86,9 +86,9 @@ a deliberate configuration, not a typo to ignore).
 1. `SPARMVET_DEPLOYMENT` env var — not set
 2. `~/.sparmvet/deployment.yaml` — not found
 3. `/etc/sparmvet/deployment.yaml` — not found
-4. `config/deployment/local/local.yaml` — not found
+4. `testing/deployments/local.yaml` — not found
 
-**Fix:** Create a deployment at `config/deployment/local/local.yaml`
+**Fix:** Create a deployment at `testing/deployments/local.yaml`
 (copy `local.yaml.example` if available), or set `SPARMVET_DEPLOYMENT` to an
 absolute path to your deployment file.
 
@@ -107,8 +107,8 @@ race condition or a relative-path ambiguity when the app is started from a
 non-repository-root directory.
 
 **Fix:** Ensure the deployment file exists at the resolved path.
-For local dev: copy `config/deployment/local/local.yaml.example` to
-`config/deployment/local/local.yaml` and fill in the `locations:` paths.
+For local dev: copy `testing/deployments/local.yaml.example` to
+`testing/deployments/local.yaml` and fill in the `locations:` paths.
 
 **Source:** `app/src/bootloader.py → _load_deployment_config()`.
 
@@ -135,19 +135,18 @@ missing quotes around keys that look like YAML booleans (`on`, `yes`, `true`).
 
 **Problem:** Deployment is missing required location keys: `[<keys>]`.
 
-The four required keys are: `raw_data`, `data_analysis_recipes`,
-`user_data`, `gallery`. The key `cache` was removed (the app keeps its stored tables in its own folder
-`SPARMVET-VIZ_APP` inside `user_data`): a deployment file that still lists it stops at start; delete that line.
+The three required keys are: `data_analysis_recipes`,
+`user_data`, `gallery`. The keys `cache` (the app keeps its stored tables in its own folder
+`SPARMVET-VIZ_APP` inside `user_data`) and `raw_data` (nothing reads it any more, D-1102) were removed: a deployment file that still lists one stops at start; delete that line.
 
 **Fix:** Add the missing keys to the `locations:` block in your deployment.
 Paths may be absolute or relative to `project_root` (if set).
-Reference: `config/deployment/local/local.yaml`.
+Reference: `testing/deployments/local.yaml`.
 
 ```yaml
 locations:
-  raw_data: data/raw
-  data_analysis_recipes: config/data_analysis_recipes/pipelines
-  user_data: data/sessions
+  data_analysis_recipes: testing/recipes
+  user_data: USER_DIRECTORY/
   gallery: assets/gallery_data
 ```
 
@@ -188,7 +187,7 @@ This wraps any exception raised during `connector.fetch_data()` or
 export SPARMVET_APP_FEATURES=developer
 
 # Option B — deployment
-echo "default_app_features: developer" >> config/deployment/local/local.yaml
+echo "default_app_features: developer" >> testing/deployments/local.yaml
 ```
 
 Valid app features IDs: `pipeline-static`, `pipeline-exploration-simple`,
@@ -445,7 +444,7 @@ Known panel types (from `sidebar_registry.py`): `data_analysis_recipe_info`, `de
 
 **Problem:** Required location `'<key>'` does not exist on disk: `<path>`.
 
-The three locations that must pre-exist on disk: `raw_data`, `data_analysis_recipes`, `gallery`.
+The two locations that must pre-exist on disk: `data_analysis_recipes`, `gallery`.
 (`cache` and `user_data` are created at runtime by the assembler and
 session manager respectively — they are not checked here.)
 
@@ -511,7 +510,7 @@ irida:
 
 **Fix:** Verify the data analysis recipe path set in the deployment (`default_data_analysis_recipe`
 key) or the data analysis recipe selector dropdown. Data analysis recipes live under
-`config/data_analysis_recipes/pipelines/`.
+`testing/recipes/`.
 
 **Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()` — ADR-041.
 
@@ -555,7 +554,7 @@ A high-complexity data analysis recipe `main.yaml` must mirror its fragments in 
 directory at the same level:
 
 ```
-config/data_analysis_recipes/pipelines/
+testing/recipes/
   my_data_analysis_recipe.yaml
   my_data_analysis_recipe/
     input_fields/
@@ -602,8 +601,7 @@ data_schemas:
   my_amr_data:
     ui_label: "amr data"
     source:
-      type: local_tsv
-      path: assets/test_data/amr_results.tsv
+      type: local_tsv               # how the file is read; the recipe names no data file (the files are listed in <recipe id>.data.yaml)
     null_values: []
     strip: true
     input_fields: ...
@@ -618,7 +616,7 @@ data_schemas:
 **Problem:** `data_schemas.<schema_id>` must be a mapping, got `<type>`.
 
 **Fix:** Ensure each entry under `data_schemas:` is a YAML mapping (dict) with at
-least a `source:` block containing a `path:` key.
+least a `source:` block with its `type:` key (a recipe holds no data path; the data files of a template are listed in its example-data file `<recipe id>.data.yaml`).
 
 **Source:** `libs/utils/src/utils/config_loader.py`.
 
@@ -634,8 +632,7 @@ least a `source:` block containing a `path:` key.
 data_schemas:
   my_schema:
     source:
-      type: local_tsv
-      path: assets/test_data/my_data.tsv
+      type: local_tsv           # no path: the data file is listed in <recipe id>.data.yaml
 ```
 
 The file is always read as a tab-separated file; `source` accepts only `type` and `path` (check S05).

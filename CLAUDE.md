@@ -61,6 +61,8 @@ When one session coordinates other agents (subagents started with the Agent tool
 
 Read files on-demand as relevant to the task. The **always-read** set is small — only load additional files when the task requires it.
 
+Superseded content is not current context: `.claude/outdated/` is an archive, ledger lines that are superseded or replaced, and ADR entries marked `Superseded by`, are not read as current rules; read them only when the history is needed, and say that you did (D-0934, D-0829).
+
 ### 3.1 Always Read First
 
 | File | Purpose |
@@ -125,6 +127,9 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `dependency_index.md` | Forward/backward dependency map between modules, rules, data analysis recipes |
 | `data_analysis_recipe_data_contract_rules.md` | `input_fields` / `output_fields` validation rules |
 | `protocol_tiered_data.md` | 3-Tier data lifecycle spec |
+| `decision_ledger.md` | The ledger of Eve's decisions: every decision with its number, date, status and source |
+| `test_quality_register.md` | The register of test quality: which tests can fail and which are weak |
+| `demo_deliberate_oddities.md` | The deliberate oddities of the demo data and recipes, so that nobody "fixes" them |
 
 ### 3.5 Plans & Tasks (`.claude/plans/` & `.claude/tasks/`)
 
@@ -153,7 +158,7 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `home_audit_what_is_true_now.md` | READ FIRST for HOME, the audit and the lineage: the model in six sentences, the words, what is built, what is still built the old way, what is decided and not built, what is open. It wins over any older text on the same subject |
 | `current_limits.md` | Every known limit of the app as built today (what the user sees, workaround, what lifts it, evidence); read before telling a user what the app can do; agents update it in the same change |
 | `home_guardrails.md` | Every guardrail of HOME and the audit: what it protects from, what the user sees, where in the code, the test, the decision, the state, and the known gaps; read before changing anything that guards a result |
-| `session_register.md` | A session is a register (decision of 2026-11-28, channel blocks M721 to M732, being built): the register file, the index, the audit link and the rules as a state table, where the data bytes live, the build slices S1 to S8, the open points; read before touching sessions, Restore, Data Import or the metadata update |
+| `session_register.md` | A session is a register and a sandbox folder (decisions of 2026-11-28, D-1034, D-1057 to D-1063; slices S1 to S10 and W1 to W8 built; section 9r is the newest): the register file, the index, the audit link, the rules as a state table, where the data bytes live, the open points; read before touching sessions, Restore, Data Import or the metadata update |
 
 ---
 

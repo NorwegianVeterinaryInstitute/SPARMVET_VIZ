@@ -1,9 +1,9 @@
 """Staging for the browser tests of the HOME load gate (GATE-GAP-1): a staged copy of a shipped recipe, a running app, breaks and repairs.
 
-The copy is `zz_gate_gap_stage` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
+The copy is `zz_gg` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
 user data, and a deployment file that points at them); the app is started on that deployment. No tracked folder is written, so
-a test that lists `assets/test_data` or `config/` in parallel never sees it. The folder is removed at the end.
-One exception, forced by the app: Blueprint lists its recipes from `config/data_analysis_recipes/pipelines` of the working
+a test that lists `testing/data` or `config/` in parallel never sees it. The folder is removed at the end.
+One exception, forced by the app: Blueprint lists its recipes from `testing/recipes` of the working
 folder and ignores the deployment's recipes location, so a test that drives Blueprint (`blueprint=True`) must put the staged
 RECIPE there; only its recipe files go there (its data, cache and user data stay in the work folder) and they are removed at the end.
 Its `info.ui_label` is unique, so a test can see whether anything of the recipe is still on the page.
@@ -24,8 +24,10 @@ import yaml
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
-PIPELINES = REPO / "config" / "data_analysis_recipes" / "pipelines"
-TEST_DATA = REPO / "assets" / "test_data"
+PIPELINES = REPO / "testing" / "recipes"
+# where a Blueprint stage is written and looked for: the shipped folder (Blueprint reads only that one); the test of the staging logic points it at a tmp folder so that no file of it is visible to a test that globs the shipped folder
+STAGE_DIR = PIPELINES
+TEST_DATA = REPO / "testing" / "data"
 
 
 def shipped_recipe_raw(recipe_id: str = "1_test_data_ST22_dummy") -> dict:
@@ -46,8 +48,8 @@ def shipped_plots_with_own_tier3(recipe_id: str = "1_test_data_ST22_dummy") -> l
 def shipped_plot_count(recipe_id: str = "1_test_data_ST22_dummy") -> int:
     return sum(len(group["plots"]) for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values())
 SOURCE = "1_test_data_ST22_dummy"
-STAGE_PREFIX = "zz_gate_gap_stage"
-# the staged name carries the pid of the process that owns it: `zz_gate_gap_stage_p<pid>_<hex>`; set by stage()
+STAGE_PREFIX = "zz_gg"                 # short on purpose: the staged recipe id is `<prefix>_p<pid>_<8 hex>` and the demo recipe sits 4 characters under the path budget of D-1117 (120), so the id may be at most 26 characters
+# the staged name carries the pid of the process that owns it: `zz_gg_p<pid>_<hex>`; set by stage()
 STAGE = STAGE_PREFIX
 OTHER = "zz_gate_gap_other"
 LABEL = "ZZ Gate Gap Stage Label"
@@ -64,25 +66,29 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     global WORK, FRAGMENT, STAGE
     STAGE = f"{STAGE_PREFIX}_p{os.getpid()}_{uuid.uuid4().hex[:8]}"
     WORK = WORK_ROOT / uuid.uuid4().hex[:12]
-    recipes, data = (PIPELINES if blueprint else WORK / "recipes"), WORK / "data"
+    recipes, data = (STAGE_DIR if blueprint else WORK / "recipes"), WORK / "data"
     WORK.mkdir(parents=True)
     recipes.mkdir(exist_ok=True)
     shutil.copytree(PIPELINES / SOURCE, recipes / STAGE)
     shutil.copytree(TEST_DATA / SOURCE, data / STAGE)
     rel_data = "./" + os.path.relpath(data, REPO)
     text = (PIPELINES / f"{SOURCE}.yaml").read_text()
-    text = text.replace(f"./assets/test_data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+    text = text.replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
     text = text.replace(f"{SOURCE}/", f"{STAGE}/")
     text = text.replace(f"id: {SOURCE}", f"id: {STAGE}", 1).replace(f"ui_label: {LABEL_OF_SOURCE}", f"ui_label: {LABEL}", 1)
     (recipes / f"{STAGE}.yaml").write_text(text)
+    # W5 (D-0967): the recipe names no data file; its example-data file lists the staged data, relative to the project root
+    listing = (PIPELINES / f"{SOURCE}.data.yaml").read_text().replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+    (recipes / f"{STAGE}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {STAGE}\n", 1))
     if not blueprint:
         # a second, healthy recipe: when the open one is dropped by the gate, HOME shows another (the shipped folder has many)
         shutil.copytree(PIPELINES / SOURCE, recipes / OTHER)
-        other = (PIPELINES / f"{SOURCE}.yaml").read_text().replace(f"./assets/test_data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+        other = (PIPELINES / f"{SOURCE}.yaml").read_text()
         other = other.replace(f"{SOURCE}/", f"{OTHER}/").replace(f"id: {SOURCE}", f"id: {OTHER}", 1)
         (recipes / f"{OTHER}.yaml").write_text(other)
+        (recipes / f"{OTHER}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {OTHER}\n", 1))
     FRAGMENT = recipes / STAGE / "wrangling" / "MLST_wrangling.yaml"
-    locations = {"raw_data": str(data), "data_analysis_recipes": str(recipes),
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir()
@@ -92,7 +98,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     return deployment
 
 
-_OWNED = re.compile(rf"^{STAGE_PREFIX}_p(\d+)_[0-9a-f]+(\.yaml)?$")
+_OWNED = re.compile(rf"^{STAGE_PREFIX}_p(\d+)_[0-9a-f]+(\.data)?(\.yaml)?$")      # the recipe, its folder and its example-data file (W5)
 
 
 def remove_path(path: Path) -> None:
@@ -104,7 +110,7 @@ def remove_path(path: Path) -> None:
 
 def _staged(owner_filter) -> list[Path]:
     found = []
-    for path in sorted(PIPELINES.glob(f"{STAGE_PREFIX}_p*")):
+    for path in sorted(STAGE_DIR.glob(f"{STAGE_PREFIX}_p*")):
         match = _OWNED.match(path.name)
         if match and owner_filter(int(match.group(1))):
             found.append(path)
@@ -136,8 +142,9 @@ def remove_dead_leftovers() -> list[Path]:
 
 def unstage_recipes():
     """Remove this process's staged recipe from the shipped recipe folder (only the Blueprint mode puts one there)."""
-    shutil.rmtree(PIPELINES / STAGE, ignore_errors=True)
-    (PIPELINES / f"{STAGE}.yaml").unlink(missing_ok=True)
+    shutil.rmtree(STAGE_DIR / STAGE, ignore_errors=True)
+    (STAGE_DIR / f"{STAGE}.yaml").unlink(missing_ok=True)
+    (STAGE_DIR / f"{STAGE}.data.yaml").unlink(missing_ok=True)      # its example-data file (W5)
 
 
 def unstage():

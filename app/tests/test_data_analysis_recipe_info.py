@@ -45,3 +45,36 @@ def test_old_panel_type_is_refused_with_the_new_name():
 def test_new_panel_type_is_accepted():
     from app.modules.sidebar_validator import SidebarValidator
     assert SidebarValidator().validate(_template("data_analysis_recipe_info"), "x.yaml") == []
+
+
+# The renderer both HOME and the Gallery call (app/modules/info_view.py): tested once, in both ways of calling it.
+from app.modules.info_view import GALLERY_INFO_LABELS, GALLERY_INFO_LINK_KEYS, info_view_ui  # noqa: E402
+
+_FIVE = {"ui_label": "Dumbbell", "description": "Two states.", "contact": "https://example.org/issues",
+         "submission_date": "2026-05-03", "source_url": "https://example.org/method"}
+
+
+def _shown(info, **options) -> str:
+    return str(info_view_ui(info, empty_text="none", **options))
+
+
+def _label_texts(html: str) -> list:
+    import re
+    return re.findall(r'<small class="text-muted">([^<]*)</small>', html)
+
+
+def test_home_call_shows_every_key_as_written_and_no_link():
+    html = _shown(_FIVE)
+    assert _label_texts(html) == ["ui_label", "description", "contact", "submission_date", "source_url"]
+    assert "href=" not in html
+
+
+def test_gallery_call_shows_the_five_fields_with_contact_and_method_source_labels():
+    html = _shown(_FIVE, link_keys=GALLERY_INFO_LINK_KEYS, labels=GALLERY_INFO_LABELS)
+    assert _label_texts(html) == ["ui_label", "description", "Contact", "submission_date", "Method source"]
+    assert 'href="https://example.org/issues"' in html and 'href="https://example.org/method"' in html
+
+
+def test_a_link_key_whose_value_is_not_a_web_address_is_plain_text():
+    html = _shown({**_FIVE, "source_url": "see the paper"}, link_keys=GALLERY_INFO_LINK_KEYS, labels=GALLERY_INFO_LABELS)
+    assert 'href="see the paper"' not in html and ": see the paper" in html

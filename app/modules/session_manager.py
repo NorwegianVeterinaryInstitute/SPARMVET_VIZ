@@ -11,8 +11,9 @@ A session is a REGISTER: `{app folder}/sessions/<session_id>/session.json`, in a
 (`app/modules/session_register.py`). It holds the recipe, ONE main dataset (other main data is another session, M727), the versions of the metadata, the audits and the events.
 The saves of the audit steps are `audits/<audit id>/audit_<timestamp>.json`, written by the register id and the audit id, never by a hash.
 
-The data a session reads from the app's store (S5): an uploaded file is kept in `{app folder}/data_hashed/` (`app/modules/data_store.py`); the register records the
-place of the copy per table (`store_path`). Deleting a session deletes the copies that ONLY it used (D-0722); `stored_files_only_of` names them for the confirmation.
+A session is a SANDBOX (W4a, D-1034): its folder holds its register, its saves, its own copy of its template (one file named by the template id) and its own copy of every data file
+it was given (`app/modules/session_data.py`, `data/<12 hex><suffix>`); the register names each copy by a path relative to the folder (`copy_path`, D-1036). Deleting a session deletes
+its folder; the session zip is the folder. Before a session exists, its copies wait in the view's intake folder; `ensure_register` copies them into the session's folder.
 
 Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader refuses a file with another number (D-0312).
 """
@@ -20,8 +21,8 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (S5: store_root, stored_files_only_of, delete_session and delete_all_sessions also delete the copies only they used, write_store_index), class:DeletedCopies, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/data_store.py (files_only_used_by, remove_unreferenced, write_index: the copies of the uploads, S5), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -38,7 +39,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict
 
-from app.modules import data_store
+from app.modules import app_versions as av
+from app.modules import session_data
+from app.modules import timestamps
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
@@ -50,6 +53,7 @@ from utils.na_choice import with_na
 
 # The node types that are a row filter: each one records `na` (keep or remove the rows with no value).
 _FILTER_NODE_TYPES = ("filter_row", "exclusion_row")
+INTAKE_TOKEN_HEX = 12      # the name of a view's intake folder: 12 hex characters of a random id (short on purpose, D-1115; 48 bits, and a view that finds its name taken makes another)
 
 
 # ---------------------------------------------------------------------------
@@ -288,14 +292,53 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
 
 
-def session_metadata_change(register: dict, current_files: dict | None) -> tuple[str, str] | None:
+def session_version_refusal(register: dict, save: dict | None = None, action: str = "restored") -> str | None:
+    """The plain line that refuses a Restore of a session made with another app, polars or plotnine version, or None (W1; D-0956, D-0961, D-0962, D-0963).
+
+    The versions compared are the ones the SAVE was made with (a save records its own, so a session that was extended after an upgrade is judged on what the steps were made on); a save with no
+    versions falls back to the register's. Only the app, polars and plotnine versions are compared: the git commit is recorded for traceability and never compared (D-0961). A record with no
+    versions at all (made before W1) cannot be checked and is refused too (W8, question 66 option b, Eve 2026-12-03). Nothing is converted: a refused session is deleted by the user (D-0962). PROVISIONAL words."""
+    from app.modules.error_notice import notice
+    recorded = (save or {}).get("versions") or register.get("versions")
+    name = register.get("label") or register.get("session_id") or "this session"
+    if not recorded:
+        # PROVISIONAL words; the same three consequences as the refusal of another version
+        consequence, remedy = {
+            "restored": ("nothing of it was put into this view", "delete the session in the session panel and start a new one (sessions are not converted)"),
+            "imported": ("nothing was written: the session is not in this app", "export the session again from this version, or start a new session here (sessions are not converted)"),
+            "opened": ("HOME runs nothing for it", "delete the session in the session panel and start a new one (sessions are not converted)"),
+        }[action]
+        return notice(f"Session {name} was not {action}: it was made before the app recorded the software versions, so it cannot be checked against this app, and a recipe and its steps are only "
+                      f"reproduced with the same software, so {consequence}. This app: {av.versions_words(av.current_versions())}", remedy)
+    differing = av.versions_problem(recorded)
+    if not differing:
+        return None
+    now = av.current_versions()
+    what = "; ".join(f"{'app' if key == 'app' else key} version {old} (session) against {new} (this app)" for key, (old, new) in differing.items())
+    # W8 (D-0961, D-0962): the same refusal at a Restore, at the import of a session zip and when the view opens a stored session; only the consequence and the remedy differ (PROVISIONAL words)
+    consequence, remedy = {
+        "restored": ("nothing of it was put into this view", "delete the session in the session panel and start a new one (sessions of another version are not converted)"),
+        "imported": ("nothing was written: the session is not in this app", "export the session again from an app of the same version, or start a new session here (sessions of another version are not converted)"),
+        "opened": ("HOME runs nothing for it", "delete the session in the session panel and start a new one (sessions of another version are not converted)"),
+    }[action]
+    return notice(f"Session {name} was not {action}: it was made with other software ({what}), and a recipe and its steps are only reproduced with the same software, so {consequence}. "
+                  f"Made with: {av.versions_words(recorded)}. This app: {av.versions_words(now)}", remedy)
+
+
+def _metadata_record_of(register: dict, version: str | None) -> dict:
+    """The record of the metadata version `version` of a register (S7: the version a save was made on), else of the current version; {} when there is none."""
+    wanted = next((v for v in register.get("metadata_versions") or [] if version and v.get("id") == version), None)
+    return dict(wanted or sr.current_metadata(register) or {})
+
+
+def session_metadata_change(register: dict, current_files: dict | None, version: str | None = None) -> tuple[str, str] | None:
     """`(old, new)` short hashes of the metadata file when it differs between the register's current metadata version and the files now loaded, else None.
 
     `new` is "no metadata file" when the metadata is missing now; `old` likewise when the register has none. Used with `session_data_refusal`: when only the metadata differs the
     Restore goes on and the user is told (the recipe is run again, the audit steps are applied again; a step that cannot run on the new metadata is shown by the audit's own error, never
     dropped; the rules of the metadata update itself are slice S6).
     """
-    old = ((sr.current_metadata(register) or {}).get("sha256") or "")[:8] or "no metadata file"
+    old = (_metadata_record_of(register, version).get("sha256") or "")[:8] or "no metadata file"
     entry = (current_files or {}).get(METADATA_ID) or {}
     new = str(entry.get("sha256") or "")[:8] or "no metadata file"
     return (old, new) if old != new else None
@@ -321,11 +364,11 @@ def found_on_disk_notice(session_record: dict) -> str:
          "or keep working on this data in its own session"])
 
 
-def session_metadata_words(register: dict, current_files: dict | None) -> str | None:
+def session_metadata_words(register: dict, current_files: dict | None, version: str | None = None) -> str | None:
     """The metadata change of `session_metadata_change` in the user's words: the recorded file name and date, and the file now, the short hash after each (D-0724). None when it is the same file."""
-    if session_metadata_change(register, current_files) is None:
+    if session_metadata_change(register, current_files, version) is None:
         return None
-    old = sr.current_metadata(register) or {}
+    old = _metadata_record_of(register, version)
     new = sr.describe_files({METADATA_ID: current_files[METADATA_ID]})[METADATA_ID] if METADATA_ID in (current_files or {}) else None
     return f"file {sr.file_words(old) if old.get('sha256') else 'none recorded'}, now {sr.file_words(new) if new else 'no metadata file'}"
 
@@ -339,13 +382,14 @@ def files_now(orchestrator, recipe_id: str) -> dict:
 
 
 def data_source_of(orchestrator, recipe_id: str) -> str:
-    """Where the data files of `recipe_id` come from in this deployment (the source recorded for files opened, not uploaded): a recipe imported from a bundle, a deployment where a pipeline
-    delivers data by table name, else the place the recipe reads. Read from the orchestrator's own answers; one value for every table of the recipe."""
+    """Where the data files of `recipe_id` come from in this deployment (the source recorded for a file that carries no origin of its own): a recipe imported from a
+    bundle, a deployment whose pipeline hands its data in, else the example data of the template (W5: a recipe names no data file, D-0967; a session's copy always
+    carries its own origin, so this is said only of a file read where the view holds no copy). One value for every table of the recipe."""
     if orchestrator.import_data_dir(recipe_id) is not None:
         return sr.SOURCE_BUNDLE
-    if getattr(orchestrator, "discover_by_dataset_id", False):
+    if getattr(orchestrator, "pipeline_data", None) is not None:
         return sr.SOURCE_PIPELINE
-    return sr.SOURCE_RECIPE_PATH
+    return sr.SOURCE_EXAMPLE
 
 
 def _not_a_mapping_line(where: str, data) -> str:
@@ -356,17 +400,22 @@ def _not_a_mapping_line(where: str, data) -> str:
 
 
 @dataclass
-class DeletedCopies:
-    """What a deletion of sessions did to the app's store (S5, D-0722): the copies deleted (the ones only those sessions used) and those that could not be deleted,
-    each `(place in the store, reason)`. A copy another session uses is never in either list. `unreadable` names the session folders whose register could not be
-    read: while there is one, no copy is deleted (the stored files are kept, F1 of the S5 review)."""
-    deleted: list
-    failed: list
-    unreadable: list = field(default_factory=list)
+class DeletedSession:
+    """What the deletion of a session deleted with its folder (W4a, D-1034, D-1036 point 6): the number and size of its data files and whether it held its own copy of its template."""
+    session_id: str
+    copies: "session_data.DataCopies"
 
 
 class SessionsNotWritable(RuntimeError):
     """The sessions folder cannot be written: nothing is saved, exported or imported (D-0581)."""
+
+
+def words_metadata_version(register: dict) -> str:
+    """The metadata of a session on its card: "metadata m2: file.tsv (date)", or "no metadata" (PROVISIONAL words)."""
+    current = sr.current_metadata(register)
+    if not current:
+        return "no metadata"
+    return f"metadata {current.get('id')}: {current.get('original_name') or 'file'} ({current.get('date') or 'no date'})"
 
 
 class SessionManager:
@@ -380,10 +429,13 @@ class SessionManager:
     # are not the ones an earlier session of the recipe was made on (`found_on_disk_notice` words it).
     created_register: bool = False
     found_on_disk: dict | None = None
+    metadata_change: dict | None = None         # S7, D-1017: the `metadata_update` event the last `ensure_register` wrote (None when the metadata read did not change); HOME tells it
+    index_write_problem: str | None = None      # S3: why `sessions/index.json` could not be written at the last scan (None when it could)
 
-    def __init__(self, location_4: Path):
+    def __init__(self, location_4: Path, growth_limits=None):
+        self.growth_limits = growth_limits      # `session_growth.GrowthLimits` from the deployment file (Bootloader); None = the defaults
         self.root = app_folder(location_4, "sessions")
-        self.store_root = app_folder(location_4, "data_hashed")      # S5: the copies of the uploaded data files (`data_store`)
+        self.intake_root = app_folder(location_4, session_data.INTAKE_FOLDER_KEY)   # W4a: the intake folders of the views (copies made before their session exists); scratch
         self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
@@ -461,53 +513,126 @@ class SessionManager:
             d.mkdir(parents=True, exist_ok=True)
         return d
 
-    def ensure_register(self, recipe_id: str, recipe_sha256: str, files: dict, *, prefer: str | None = None, recipe_name: str | None = None,
+    def folder_of(self, session_id: str) -> Path:
+        """THE folder of a session (W4a, D-1034): its register, its saves, its copy of its template and its data files. Never created here. Every reader of a session's files asks it
+        (`test_recipe_file_authority.py`); raises ValueError for an id that is not a session id."""
+        if not sr.valid_session_id(session_id):
+            raise ValueError(f"'{session_id}' is not a session id")
+        return self.root / session_id
+
+    def new_intake_dir(self) -> Path:
+        """A new intake folder for one view (W4a, `session_data`): its uploads and the fresh copy of a template wait there until HOME's sync makes the session. Not created here."""
+        while True:
+            folder = self.intake_root / uuid.uuid4().hex[:INTAKE_TOKEN_HEX]
+            if not folder.exists():
+                return folder
+
+    def _duplicates_line(self, recipe_id: str, found: list) -> str:
+        # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
+        names = "; ".join(f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})" for r in found)
+        return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
+                "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
+
+    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None) -> dict | None:
+        """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
+        with that content: a changed template on the same data is another session. Raises `DuplicateSessions` when more than one is stored (an error state, told
+        plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
+        if not self.writable:
+            return None
+        found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files), content_sha256=content_sha256)
+        if len(found) > 1:
+            raise DuplicateSessions(self._duplicates_line(recipe_id, found))
+        return found[0] if found else None
+
+    def version_refusal_of(self, register: dict) -> str | None:
+        """W8: the plain line that refuses to open a stored session made with another app, polars or plotnine version (judged on its newest save, as at a Restore), or None."""
+        try:
+            saves, _ = self.scan_t3_ghosts(register["session_id"])
+        except LegacySessionError:
+            saves = []
+        return session_version_refusal(register, saves[0] if saves else None, "opened")
+
+    def ensure_register(self, recipe_id: str, files: dict, *, copy=None, prefer: str | None = None, recipe_name: str | None = None,
                         source: str | None = None, intake: dict | None = None) -> dict | None:
-        """The register of this recipe on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
+        """The register of this template on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
-        A session is the recipe on ONE main dataset (M727): the register is looked up by the recipe id and the hash of the main data, never by a content key; other main data is another
-        register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored duplicate stays the open one).
-        A change of the recipe hash or of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
+        A session is ONE template content on ONE exact set of main data files (M727, D-0999, D-1062): the register is looked up by the recipe id, the content hash of the copy (when `copy` is given) and the hash of the main data, never by a content key;
+        other main data is another register and the earlier one is not touched. `prefer` is the id of the register the view is on: it is kept while it still matches (so a restored
+        duplicate stays the open one). A change of the metadata file is recorded in the register (events), nothing else changes. None when the sessions folder cannot be written.
 
-        S4: `source` (see `session_register.SOURCES`) and `intake` (what Data Import noted after an Apply that passed the check) say where each recorded file came from. When a NEW register is
+        W2 (D-0954, D-0975): `copy` is the flat copy of the template the view runs (`recipe_copy.RecipeRun` or `FlatCopy`). A NEW register is made with it: the copy is written into the new
+        session's folder (W4a, `recipe_copy.keep`, one file named by the template id) and is the session's own copy, made once; a copy that cannot be kept makes no register (raises OSError: a session without its copy could not be opened
+        again). A register found keeps ITS copy: the recipe of a session never changes (no update act, D-0958); the caller runs the view on the register's copy (`copy_record`).
+
+        S4: `source` (see `session_register.SOURCES`) and `intake` (the per-session mapping of the view, `session_data.session_intake`) say where each recorded file came from. W4a
+        (D-1034): every file of `intake` the session reads is copied into the session's own folder (`session_data.take_into_session`) before the register records it. When a NEW register is
         made, the files found are compared with the registers of the same recipe (the open one first): a file at the recipe's place that is not the one an earlier session was made on
         is `self.found_on_disk` (the caller tells the user) and an event `found_on_disk` is written into the NEW register (the earlier session is never touched). `self.created_register` says whether a register was made.
         """
         self.created_register, self.found_on_disk = False, None
+        self.metadata_change = None
         if not self.writable:
             return None
         data_hash = sr.main_data_hash_of(files)
+        content = getattr(copy, "content_sha256", None)      # D-1062: with the copy of a template at hand the session is that template content on that data
         register = None
         if prefer and sr.valid_session_id(prefer):
             kept = sr.read_register(self.root / prefer)      # a damaged record of the open session raises: it is never replaced in silence by another session
-            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash:
+            if kept and kept.get("data_analysis_recipe_id") == recipe_id and (kept.get("main_data") or {}).get("data_hash") == data_hash \
+                    and (content is None or sr.copy_content_of(kept) == content):
                 register = kept
         if register is None:
             skipped: list = []
-            found = sr.find_registers(self.root, recipe_id, data_hash, skipped)
+            found = sr.find_registers(self.root, recipe_id, data_hash, skipped, content_sha256=content)
             self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
             if len(found) > 1:
-                # one session per recipe and main data (small point 3): more than one is an error state, told plainly, never a choice made in silence
-                names = ", ".join(f"{r.get('label') or r['session_id']} (last used {str(r.get('last_used') or '')[:10] or 'unknown'})" for r in found)
-                raise DuplicateSessions(f"More than one session of the recipe {recipe_id} on this data is stored: {names}. Delete the ones you do not need in the Session Management panel.")
+                # one session per recipe and main data (small point 3, D-0999): more than one is an error state, told plainly, never a choice made in silence
+                raise DuplicateSessions(self._duplicates_line(recipe_id, found))
             register = found[0] if found else None
         if register is None:
-            register = sr.new_register(recipe_id, recipe_sha256, files, recipe_name=recipe_name, source=source, intake=intake)
-            written = sr.write_register(self.root / register["session_id"], register)
+            # W4a (D-1034): the new session's folder is made first and holds its own copy of the template and of every file of the view's intake it reads; the register is written
+            # last, so a session never points to a file it does not hold. A copy that cannot be made leaves no folder (raises: no register is written).
+            session_id = sr.new_session_id()
+            folder = self.folder_of(session_id)
+            folder.mkdir(parents=True)
+            try:
+                record = None
+                if copy is not None:
+                    from app.modules import recipe_copy as rc
+                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text), sr.now_iso(), getattr(copy, "label", None))
+                held = session_data.take_into_session(folder, intake, files)
+                register = sr.new_register(recipe_id, (record or {}).get("sha256", ""), files, session_id=session_id, recipe_name=recipe_name, source=source, intake=held,
+                                           recipe_copy=record)
+                written = sr.write_register(folder, register)
+            except BaseException:
+                shutil.rmtree(folder, ignore_errors=True)
+                raise
             self.created_register = True
-            if any(rec.get("stored") for rec in ((written.get("main_data") or {}).get("files") or {}).values()) or (sr.current_metadata(written) or {}).get("stored"):
-                self.write_store_index()
             self._look_for_changed_files(written, prefer, source, intake, files)
             return written
 
+        held = session_data.take_into_session(self.folder_of(register["session_id"]), intake, files)      # W4a: an upload of this session is copied into its own folder
+
         def change(reg: dict) -> bool:
-            recipe_changed = sr.note_recipe(reg, recipe_sha256)
-            metadata_changed = sr.note_metadata(reg, files, source=source, intake=intake)      # both are evaluated: a change of each is recorded
-            kept = bool(sr.note_stored(reg, intake))      # S5: the same bytes uploaded again: from now on the session reads the copy the app keeps
-            return recipe_changed or metadata_changed or kept
+            metadata_changed = sr.note_metadata(reg, files, source=source, intake=held)
+            kept = bool(sr.note_stored(reg, held))      # S5: the same bytes uploaded again: from now on the session reads its own copy
+            return metadata_changed or kept
+        version_before = register.get("current_metadata_version")
+        events_before = len(register.get("events") or [])
         if change(json.loads(json.dumps(register))):
             register, _ = sr.update_register(self.root / register["session_id"], change)
-            self.write_store_index()
+            # D-1017: the change of the metadata is told and written to the audit log by the caller, never silent
+            new_events = (register.get("events") or [])[events_before:]
+            self.metadata_change = next((e for e in reversed(new_events) if e.get("kind") == "metadata_update"), None) \
+                if register.get("current_metadata_version") != version_before or any(e.get("kind") == "metadata_update" for e in new_events) else None
+        return register
+
+    def note_steps_reapplied(self, session_id: str, metadata_version: str | None, steps: list[dict]) -> dict | None:
+        """S7: write the event `steps_reapplied` (the metadata version, each step with its state and its rows now and before) into the register of the session. None when the
+        sessions folder cannot be written or the session has no register; raises what the write raises."""
+        if not (self.writable and sr.valid_session_id(session_id)) or sr.read_register(self.root / session_id) is None:
+            return None
+        register, _ = sr.update_register(self.root / session_id, lambda reg: sr.add_event(reg, sr.EVENT_STEPS_REAPPLIED, metadata_version=metadata_version, steps=steps))
         return register
 
     def _look_for_changed_files(self, new_register: dict, prefer: str | None, source: str | None, intake: dict | None, files: dict) -> None:
@@ -581,7 +706,11 @@ class SessionManager:
             "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
             "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
             "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
+            # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
+            "metadata_version": register.get("current_metadata_version"),
+            "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
             "saved_at": _now_iso(),
+            "versions": av.current_versions(),      # W1 (D-0961): the software this save was made with; Restore refuses another app, polars or plotnine version
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
             "audit_pipeline": steps,
@@ -647,6 +776,9 @@ class SessionManager:
                 "saved_at": data.get("saved_at", ""),
                 "data_analysis_recipe_sha256": data.get("data_analysis_recipe_sha256", ""),
                 "main_data_hash": data.get("main_data_hash", ""),
+                "metadata_version": data.get("metadata_version"),      # S7: the metadata the steps of the save were measured on (None in a save made before S7)
+                "metadata_sha256": data.get("metadata_sha256"),
+                "versions": data.get("versions"),      # W1: the software the save was made with (None in a save made before W1)
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
                 "t3_plot_overrides": data.get("t3_plot_overrides", {}),
@@ -675,6 +807,9 @@ class SessionManager:
             return [], []
         sessions = []
         unreadable = []
+        index = sr.refresh_index(self.root)      # S3: never the truth, rebuilt from the registers; the cards read their size from it
+        self.index_write_problem = index.get("index_write_problem")
+        index_entries = index.get("sessions") or {}
         legacy_row = lambda name, why: {"session_id": name, "legacy_problem": why, "data_analysis_recipe_id": "", "data_analysis_recipe_sha256": "",   # noqa: E731
                                         "main_data_hash": "", "assembled_at": "", "latest_t3_saved_at": "", "t3_count": 0}
         for folder in sorted(p for p in self.root.iterdir() if p.is_dir() and not p.name.startswith(".")):
@@ -688,6 +823,12 @@ class SessionManager:
                 t3_ghosts, skipped = self.scan_t3_ghosts(folder.name)
                 unreadable += [{"session_id": folder.name, "name": item["name"], "reason": item["reason"], "kind": "save"} for item in skipped]
                 latest_t3 = t3_ghosts[0].get("saved_at", "") if t3_ghosts else ""
+                version_problem = session_version_refusal(register, t3_ghosts[0] if t3_ghosts else None, "opened")
+                if version_problem:
+                    # W8 (D-0961, D-0962): listed with its refusal and the Delete button, never run; deleted by the user, not converted
+                    sessions.append({**legacy_row(folder.name, version_problem), "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
+                                     "latest_t3_saved_at": latest_t3, "assembled_at": register.get("created_at", ""), "t3_count": len(t3_ghosts)})
+                    continue
                 steps = len({n.get("id") for n in (t3_ghosts[0].get("audit_pipeline") or [])}) if t3_ghosts else 0
                 files = (register.get("main_data") or {}).get("files") or {}
                 sessions.append({
@@ -704,6 +845,8 @@ class SessionManager:
                     "latest_t3_saved_at": latest_t3,
                     "t3_count": len(t3_ghosts),
                     "label": register.get("label", ""),
+                    "metadata_version": words_metadata_version(register),
+                    "size": int((index_entries.get(folder.name) or {}).get("size") or 0),
                 })
             except LegacySessionError as exc:
                 # shown in the session panel with the fix, never skipped silently
@@ -711,8 +854,16 @@ class SessionManager:
             except Exception as exc:
                 unreadable.append({"session_id": folder.name, "name": sr.REGISTER_FILE, "reason": _reason(exc), "kind": "session"})
                 continue
-        sessions.sort(key=lambda s: s["latest_t3_saved_at"] or s["assembled_at"], reverse=True)
+        sessions.sort(key=lambda s: timestamps.sort_key(s["latest_t3_saved_at"] or s["assembled_at"]), reverse=True)
         return sessions, unreadable
+
+    def growth(self) -> dict:
+        """The warning that the stored sessions and data are growing (`session_growth.growth_report`): `{"level", "lines"}`. Nothing is blocked or deleted by it (D-0722)."""
+        from app.modules import session_growth
+        if not self.writable:
+            return {"level": None, "lines": []}
+        index = sr.refresh_index(self.root)
+        return session_growth.growth_report(index, session_growth.app_folder_bytes(self.root.parent), limits=self.growth_limits or session_growth.LIMITS)
 
     # ------------------------------------------------------------------
     # 22-A-12: Export session as zip
@@ -752,10 +903,7 @@ class SessionManager:
         limits = limits or SessionImportLimits.default()
         if on_exists not in (None, "replace", "keep_both"):
             raise ValueError(f"on_exists must be None, 'replace' or 'keep_both', not {on_exists!r}")
-        if len(zip_bytes) > limits.max_zip_bytes:
-            raise SessionImportRefused(
-                f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported session zip is "
-                f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+        check_zip_limits(zip_bytes, None, limits, "session")
         try:
             zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
         except zipfile.BadZipFile as exc:
@@ -763,12 +911,7 @@ class SessionManager:
         with zf:
             infos = zf.infolist()
             session_id = _checked_member_names(infos)
-            declared = sum(i.file_size for i in infos)
-            if declared > limits.max_unpacked_bytes:
-                raise SessionImportRefused(
-                    f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
-                    f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
-                    f"{limits.where}.")
+            check_zip_limits(zip_bytes, infos, limits, "session")
             names = [i.filename for i in infos if not i.is_dir()]
             assembly_files = [n for n in names if n.endswith("/" + sr.REGISTER_FILE)]
             t3_files = [n for n in names if "/audit_" in n and n.endswith(".json")]
@@ -797,6 +940,14 @@ class SessionManager:
                            or refused_audit_step_in_ghost(data, f"Imported session file {name}"))
                 if problem:
                     raise LegacySessionError(problem)
+            # W8 (D-0961, D-0962): a session made with another app, polars or plotnine version is refused here, before anything is written; the commit is never compared; a session with
+            # no recorded versions is refused too (question 66 option b)
+            saves_in_zip = [json.loads(zf.read(n)) for n in t3_files]
+            newest_save = max(saves_in_zip, key=lambda sv: timestamps.sort_key(sv.get("saved_at") or ""), default=None)
+            for name in assembly_files:
+                refusal = session_version_refusal(json.loads(zf.read(name)), newest_save, "imported")
+                if refusal:
+                    raise SessionImportRefused(refusal)
             for name in assembly_files:
                 inner = json.loads(zf.read(name)).get("session_id")
                 if inner is not None and inner != session_id:
@@ -817,8 +968,25 @@ class SessionManager:
                             f"The zip was refused and nothing was written: the session folder '{_shown(session_id)}' "
                             f"would look the same on the screen as the stored session '{_shown(other.name)}'. "
                             "Rename the folder inside the zip.")
+            members = {i.filename for i in infos if not i.is_dir()}
             for name in assembly_files:
                 zipped = json.loads(zf.read(name))
+                # W4a (D-1034, D-0981): the zip is the session folder, so it holds every copy the register names (its template copy, its data files, every metadata version), each with
+                # the content recorded when it was copied in. A copy outside the folder, missing from the zip or with other content refuses the whole zip before anything is written.
+                for copy in session_data.copies_of_register(zipped):
+                    try:
+                        session_data.path_in(Path("."), copy["copy_path"])
+                    except ValueError as exc:
+                        raise SessionImportRefused(
+                            f"The zip was refused and nothing was written: the register {_shown(name)} names a copy ({copy['name']}) at a place outside the session folder ({exc}).") from exc
+                    member = f"{session_id}/{copy['copy_path']}"
+                    if member not in members:
+                        raise SessionImportRefused(
+                            f"The zip was refused and nothing was written: it does not hold {copy['name']}, which the session holds in its folder. A session zip made by the app holds "
+                            "every file of the session folder; make the zip again from the Session Management panel.")
+                    if hashlib.sha256(zf.read(member)).hexdigest() != copy["sha256"]:
+                        raise SessionImportRefused(
+                            f"The zip was refused and nothing was written: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
                 same = self._stored_register_equal_to(zipped)
                 if same is not None:
                     raise SessionSameRegister(same, zipped)
@@ -826,7 +994,7 @@ class SessionManager:
             if target.exists() and on_exists is None:
                 raise SessionIdExists(session_id)
             stamp = _timestamp()
-            work = self.root / f".import_{uuid.uuid4().hex}"
+            work = self.root / f".i{uuid.uuid4().hex[:8]}"      # short (D-1115): the unpacked session sits below it
             try:
                 staged = work / session_id
                 for info in infos:
@@ -840,10 +1008,12 @@ class SessionManager:
                 if on_exists == "keep_both" and target.exists():
                     stored_key = f"{session_id}_imported_{stamp}"
                     _mark_as_imported_copy(staged, stored_key, session_id)
+                    self._note_import(staged, session_id)
                     staged.rename(self.root / stored_key)
                     return stored_key
+                self._note_import(staged, session_id)
                 if target.exists():
-                    backup = self.root / f".replaced_{uuid.uuid4().hex}"
+                    backup = self.root / f".r{uuid.uuid4().hex[:8]}"
                     target.rename(backup)
                     try:
                         staged.rename(target)
@@ -857,63 +1027,83 @@ class SessionManager:
             finally:
                 shutil.rmtree(work, ignore_errors=True)
 
+    def _note_import(self, staged: Path, zip_session_id: str) -> None:
+        """S10: write the event `imported` into the register of the unpacked session (before it is moved into place). W4a: the zip is the session folder and carries every copy (checked
+        before anything is written), so the event only says where the session came from. The register is otherwise as it was in the zip (events are append only)."""
+        register = json.loads((staged / sr.REGISTER_FILE).read_text())
+        sr.add_event(register, sr.EVENT_IMPORTED, from_session_id=zip_session_id,
+                     detail="imported from a session zip, which holds the whole session folder: the register, the saves, the copy of the template and the data files")
+        sr.write_register(staged, register)
+
     def _stored_register_equal_to(self, zipped: dict) -> dict | None:
         """D-0743: the stored register with the same recipe and the same main data as the register of an imported zip, or None. A folder that cannot be read is not a match."""
         recipe_id = zipped.get("data_analysis_recipe_id")
         data_hash = (zipped.get("main_data") or {}).get("data_hash")
         if not recipe_id or not data_hash:
             return None
-        found = sr.find_registers(self.root, recipe_id, data_hash)
+        found = sr.find_registers(self.root, recipe_id, data_hash, content_sha256=sr.copy_content_of(zipped) or "")      # D-1062: the same template content too; a zip with no recorded content equals none
         return found[0] if found else None
 
     # ------------------------------------------------------------------
     # 22-A-14: Delete session
     # ------------------------------------------------------------------
 
-    def stored_files_only_of(self, session_ids) -> list:
-        """The copies in the app's store that ONLY these sessions use (`data_store.StoredCopy`: original name, size, date): what their deletion also deletes (D-0722)."""
-        if not self.writable:
-            return []
-        return data_store.files_only_used_by(self.root, self.store_root, list(session_ids))
+    def session_contents(self, session_ids) -> "session_data.DataCopies":
+        """What deleting these sessions deletes besides their registers and saves (D-1036 point 6): the number and size of the data files their folders hold, and whether one holds a copy of
+        its template. The same file in two sessions is counted twice: it is two files on disk (D-1034)."""
+        folders = []
+        for session_id in session_ids:
+            try:
+                folders.append(self.folder_of(session_id))
+            except ValueError:
+                continue
+        return session_data.data_copies(folders)
 
-    def write_store_index(self) -> str | None:
-        """Write the index of the store again (`data_store.write_index`; never the truth). Returns the plain reason when it cannot be written (the index is for a
-        person who opens the folder: nothing else depends on it), else None."""
-        try:
-            data_store.write_index(self.store_root, self.root)
-            return None
-        except OSError as exc:
-            reason = f"the index of the app's data folder could not be written ({exc})"
-            print(f"[SessionManager] {reason}")
-            return reason
-
-    def _delete_with_copies(self, session_ids: list[str], delete_folders) -> DeletedCopies:
-        """Delete the sessions (`delete_folders()`), then the copies only they used, read again AFTER the deletion: a copy another session started to use in between
-        (another tab) stays."""
-        candidates = [c.rel for c in self.stored_files_only_of(session_ids)]
-        delete_folders()
-        deleted, failed, unreadable = data_store.remove_unreferenced(self.root, self.store_root, candidates)
-        self.write_store_index()
-        return DeletedCopies(deleted, failed, unreadable)
-
-    def unreadable_session_folders(self) -> list[str]:
-        """The session folders whose register cannot be read now (while there is one, no stored copy is deleted)."""
-        if not self.root.is_dir():
-            return []
-        return data_store.references(self.root)[2]
-
-    def delete_session(self, session_id: str) -> DeletedCopies | None:
-        """Remove the entire session directory and the copies in the app's store that only this session used (S5, D-0722). Returns what was done to the store."""
+    def delete_session(self, session_id: str) -> DeletedSession | None:
+        """Remove the session's folder (its register, its saves, its copy of its template and its data files: D-1034, nothing outside it is shared) and its audit log (D-0683). Returns what
+        the folder held. The user's own files are never touched."""
         if not self.writable:
             return None
-        d = self.root / session_id
+        d = self._folder_to_delete(session_id)
+        contents = self.session_contents([session_id])
+        if d.exists():
+            shutil.rmtree(d)
+        from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
+        delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
+        return DeletedSession(session_id, contents)
 
-        def _remove() -> None:
-            if d.exists():
-                shutil.rmtree(d)
-            from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
-            delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
-        return self._delete_with_copies([session_id], _remove)
+    def _folder_to_delete(self, session_id: str) -> Path:
+        """The folder a deletion removes: THE folder of a session (`folder_of`), or a folder of an older version the panel lists as refused (D-0312: an `assembly.json` folder,
+        whose old name is not a session id; one that is already gone is nothing to delete). Raises ValueError for a name that could leave the sessions folder (empty, `.`, `..`, a
+        separator): a deletion never leaves the sessions folder (follow-up of the W4a review)."""
+        if sr.valid_session_id(session_id):
+            return self.folder_of(session_id)
+        if not isinstance(session_id, str) or not session_id or session_id in (".", "..") or any(c in session_id for c in "/\\\x00"):
+            raise ValueError(f"'{session_id}' is not a session of this sessions folder; nothing was deleted.")
+        return self.root / session_id
+
+    def follow_session_data(self, orchestrator, recipe_id: str, register: dict | None) -> bool:
+        """W4a (D-1034): after HOME's sync found or made the register of the data this view reads, the view reads the SESSION'S OWN copies (its folder) instead of the intake copies of an
+        upload, and the intake copies it no longer reads are removed. The bytes are the same (the copies were checked by hash, `take_into_session`), so the run on the session's copy of
+        its template is kept. Returns True when the mapping changed. A table the session reads at its usual place (not copied in yet, W4b) stays as it is."""
+        if register is None or not self.writable:
+            return False
+        own = session_data.session_files_of_register(register, self.folder_of(register["session_id"]))
+        current = orchestrator.session_files(recipe_id)
+        wanted = {**{t: f for t, f in current.items() if t not in own}, **own}
+        changed = wanted != current
+        if changed:
+            orchestrator.set_session_files(recipe_id, wanted)
+        session_data.prune_intake(getattr(orchestrator, "intake_dir", None), orchestrator.copy_paths_read())
+        return changed
+
+    def run_of_session(self, register: dict):
+        """The run of a view on the session's OWN copy of its template, in its folder (W4a, D-1034), checked (`recipe_copy.read_kept`). Raises `recipe_copy.CopyError` in plain words when it
+        cannot be used (D-0960)."""
+        from app.modules import recipe_copy as rc
+        folder = self.folder_of(register["session_id"])
+        record = sr.copy_record(register)
+        return rc.run_on_session(folder, rc.read_kept(folder, record), record, register["session_id"])
 
     def delete_all_sessions(self) -> int:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than
@@ -926,7 +1116,7 @@ class SessionManager:
         deleted: list[str] = []
         for i, sk in enumerate(keys):
             try:
-                self.delete_session(sk)      # each deletion removes the copies only it used: after the last one, every copy these sessions used is gone (D-0722)
+                self.delete_session(sk)      # W4a: each deletion removes the session's folder with its copies (D-1034)
             except Exception as exc:
                 raise SessionDeleteError(deleted, sk, keys[i + 1:], exc) from exc
             deleted.append(sk)
@@ -969,11 +1159,10 @@ def audit_steps_sha256(audit_steps: list[dict]) -> str:
 # Session import: limits, refusals, member-name check (D-0281, D-0283)
 # ---------------------------------------------------------------------------
 
-# PROVISIONAL (Eve fixes the numbers, D-0283): measured on 2026-11-18, a full session of 1_test_data_ST22_dummy with two
-# audited filters is a zip of about 2 KB (about 1 KB more per audit save); 3 times that is about 6 KB, which is below what
-# one real session of ten saves needs, so the defaults are round numbers well above it.
-DEFAULT_SESSION_IMPORT_MAX_ZIP_MB = 1
-DEFAULT_SESSION_IMPORT_MAX_UNPACKED_MB = 10
+# D-0972: the zip limit starts at 500 MB; D-0973: the unpacked limit starts at 2 GB; both are settings of the deployment file
+# (the 1 MB and 10 MB of D-0283 were provisional numbers of the builder). The key names are PROVISIONAL.
+DEFAULT_SESSION_IMPORT_MAX_ZIP_MB = 500
+DEFAULT_SESSION_IMPORT_MAX_UNPACKED_MB = 2048
 _MB = 1024 * 1024
 _SESSION_IMPORT_KEYS = ("max_zip_mb", "max_unpacked_mb")
 
@@ -1052,6 +1241,31 @@ def session_import_limits_from(deployment_config: dict, deployment_path: str) ->
     return SessionImportLimits(values["max_zip_mb"], values["max_unpacked_mb"], where)
 
 
+def export_size_warning(size_bytes: int, limits: SessionImportLimits) -> str | None:
+    """D-1004: the plain line when an export zip is larger than the zip limit of the deployment (the same limit an import accepts), else None.
+
+    The export is never blocked: the line only tells that the bundle may be refused by an app set to the same limit (wording PROVISIONAL)."""
+    if size_bytes <= limits.max_zip_bytes:
+        return None
+    return (f"This export is {_human_bytes(size_bytes)}, more than the zip limit of {_human_bytes(limits.max_zip_bytes)}. It was made and is "
+            f"yours to keep, but an app with the same limit will refuse to import it. The limit is set by {limits.where}.")
+
+
+def check_zip_limits(zip_bytes: bytes, infos, limits: SessionImportLimits, what: str) -> None:
+    """Raise SessionImportRefused when the zip file or its declared unpacked size is over the limits (D-0972, D-0973); `what` names the kind of zip."""
+    if len(zip_bytes) > limits.max_zip_bytes:
+        raise SessionImportRefused(
+            f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported {what} zip is "
+            f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+    if infos is not None:
+        declared = sum(i.file_size for i in infos)
+        if declared > limits.max_unpacked_bytes:
+            raise SessionImportRefused(
+                f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
+                f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
+                f"{limits.where}.")
+
+
 def _human_bytes(n: int) -> str:
     if n >= _MB:
         return f"{n / _MB:.1f} MB ({n} bytes)"
@@ -1101,6 +1315,17 @@ def session_id_collisions(listed_keys) -> list[list[str]]:
     for key in dict.fromkeys(listed_keys):
         groups.setdefault(session_input_id_part(key), []).append(key)
     return [g for g in groups.values() if len(g) > 1]
+
+
+def duplicate_session_ids(sessions) -> set[str]:
+    """The ids of the listed sessions that hold the same template on the same main data as another listed session (W2, D-0999: the app runs none of them). `sessions` are the
+    entries of `list_all_sessions`; a refused session (`legacy_problem`) or one with no recorded data takes no part."""
+    groups: dict[tuple, list[str]] = {}
+    for s in sessions:
+        if s.get("legacy_problem") or not s.get("main_data_hash"):
+            continue
+        groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash")), []).append(s["session_id"])
+    return {sid for ids in groups.values() if len(ids) > 1 for sid in ids}
 
 
 def _shown(text: str, limit: int = 60) -> str:
@@ -1176,7 +1401,7 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
         data["session_id"] = new_id
         if path.name == sr.REGISTER_FILE and path.parent == folder:
             old = data.get("label", "")
-            data["label"] = f"Imported {when} UTC (copy of {original_id})" + (f": {old}" if old else "")
+            data["label"] = f"Imported {when} (copy of {original_id})" + (f": {old}" if old else "")
             data["imported_at"] = when
             data["imported_from_id"] = original_id
             for audit in data.get("audits") or []:
@@ -1191,7 +1416,7 @@ def _reason(exc: BaseException) -> str:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return timestamps.now_iso()
 
 
 def _timestamp() -> str:

@@ -29,6 +29,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
+from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
@@ -56,11 +57,9 @@ def typed_app():
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "typed.tsv").write_text(TSV, encoding="utf-8")
     schema = minimal_schema(
-        "./tmpAI/browser_filter_pickers/typed.tsv",
         {"sample_id": "String", "day": "Date", "flag": "Boolean", "clock": "Time", "start": "Datetime", "stop": "Datetime"},
         entity_key="sample_id", null_values=[""],
-        tier1=[{"action": "polars_with_columns", "named_exprs": {"span": "pl.col('stop') - pl.col('start')"}}],
-    )
+        tier1=[{"action": "polars_with_columns", "named_exprs": {"span": "pl.col('stop') - pl.col('start')"}}], label='typed')
     schema["description"] = "One row per sample, a column of every type."
     plot = minimal_plot("typed", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
     plot["description"] = "One bar per sample."
@@ -72,7 +71,9 @@ def typed_app():
     recipes = WORK / "recipes"
     recipes.mkdir(exist_ok=True)
     (recipes / "typed.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
-    locations = {"raw_data": str(WORK), "data_analysis_recipes": str(recipes),
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "typed.data.yaml").write_text(example_data_text("typed", {"typed": "./tmpAI/browser_filter_pickers/typed.tsv"}), encoding="utf-8")
+    locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):
         Path(locations[key]).mkdir(exist_ok=True)

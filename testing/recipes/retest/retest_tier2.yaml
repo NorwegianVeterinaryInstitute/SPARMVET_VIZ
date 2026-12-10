@@ -1,0 +1,77 @@
+# RETEST: Tier 2 stored as a parquet, chained keys, export (issues #10, EXPORT-CHECK-1).
+# 12 samples. Join "Result" has one tier2 step: keep rows with value >= 10 (8 rows remain).
+# Join "All_samples" has no tier2 step, so its T2 equals its T1 (12 rows).
+# Edit the places marked "EDIT HERE" as described in .claude/workflows/retest_procedure.md.
+id: retest_tier2
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: RETEST Tier 2 and export
+  description: Small data analysis recipe to check that Tier 2 is stored, reused and exported correctly.
+  version: '1.0'
+
+data_schemas:
+  Samples:
+    ui_label: "Samples"
+    source:
+      type: local_tsv
+    null_values: []
+    strip: true
+    completion:
+      marker: Samples_not_in_original_data
+      meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
+    input_fields:
+      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}
+      group: {original_name: group, type: String, ui_label: Group}
+      value: {original_name: value, type: Float64, ui_label: Value}
+      year: {original_name: year, type: String, ui_label: Year}
+    tier1:
+      steps: []
+    tier2:
+      steps: []
+
+joins:
+  Result:
+    ui_label: "Result"
+    ingredients:
+      - dataset_id: Samples
+    tier1:
+      steps: []            # EDIT HERE (RT-05): move the tier2 step below up to this list
+    tier2:
+      steps:               # EDIT HERE (RT-04): change value: 10 to value: 20
+        - action: modif_filter
+          column: value
+          op: ge
+          value: 10
+          na: remove
+  All_samples:
+    ui_label: "All samples"
+    ingredients:
+      - dataset_id: Samples
+    tier1:
+      steps: []
+    tier2:
+      steps: []
+
+plot_defaults:
+  theme: theme_bw
+
+analysis_groups:
+  retest:
+    ui_label: "Retest"
+    plots:
+      value_by_group:
+        ui_label: "Value by group (join with a tier2 step)"
+        target_dataset: Result
+        mapping: {x: group, y: value}
+        layers:
+          - name: geom_boxplot
+            params: {}
+      samples_per_year:
+        ui_label: "Samples per year (join without tier2)"
+        target_dataset: All_samples
+        mapping: {x: year}
+        layers:
+          - name: geom_bar
+            params: {}

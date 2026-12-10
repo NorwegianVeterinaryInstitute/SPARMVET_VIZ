@@ -8,12 +8,14 @@ info:
     Ideal for values that change abruptly at set moments and stay constant in between, such as clinical breakpoints
     or regulatory thresholds. The step chart shows the jumps and draws no slope between revisions.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/line-chart-several-groups-ggplot2.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 15 rows and 3 columns (drug_class, year, breakpoint_change).
-    source: {type: local_tsv, path: ./assets/gallery_data/step_chart/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

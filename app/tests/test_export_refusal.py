@@ -40,7 +40,7 @@ def _write(tmp_path, kind):
 @pytest.mark.parametrize("kind", ["yaml_syntax", "missing_include"])
 def test_a_recipe_that_cannot_be_read_gives_the_not_created_file_not_a_crash(tmp_path, kind):
     _write(tmp_path, kind)
-    orchestrator = DataOrchestrator(data_analysis_recipes_dir=tmp_path, raw_data_dir=REPO / "assets" / "test_data")
+    orchestrator = DataOrchestrator(data_analysis_recipes_dir=tmp_path)
     with pytest.raises((ValueError, FileNotFoundError)) as raised:   # what the download used to die of
         orchestrator.compute_data_analysis_recipe_keys("broken")
     notes = Notes()
@@ -82,3 +82,24 @@ def test_the_export_download_asks_before_it_uses_the_keys():
     start = source.index("async def export_bundle_download")
     body = source[start:]
     assert body.index("export_refusal(") < body.index("changed_since_view(")
+
+
+def test_an_unreadable_template_is_told_as_the_templates_fault_not_the_sessions(tmp_path):
+    """No session copy exists yet: the words must say the template is not available and to fix it, never 'delete this session'."""
+    from app.modules.recipe_copy import CopyError, import_template
+    path = _write(tmp_path, "missing_include")
+    with pytest.raises(CopyError) as raised:
+        import_template(path)
+    notes = Notes()
+    refusal = export_refusal(FakeBootloader(), "broken", raised.value, notes)
+    text = zipfile.ZipFile(io.BytesIO(refusal)).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "not available" in text and "Blueprint" in text
+    assert "delete this session" not in text.lower() and "session cannot run" not in text
+    assert "session cannot run" not in notes.calls[0][1] and "not available" in notes.calls[0][1]
+
+
+def test_a_session_copy_that_cannot_be_used_keeps_the_session_wording():
+    from app.modules.recipe_copy import CopyError
+    refusal = export_refusal(FakeBootloader(), "r", CopyError("the session's copy of its template is no longer in the app's data folder"), Notes())
+    text = zipfile.ZipFile(io.BytesIO(refusal)).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "this session cannot run" in text and "Delete this session" in text

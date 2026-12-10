@@ -1,0 +1,65 @@
+"""D-1126: the numbers of the path limits are written in ONE place, `.claude/design/current_limits.md` (section "Length of names and folders"), as lines `LIMIT <name> = <number>`;
+this test holds each number to the constant in the code, so a change of a constant that forgets the page fails here. The pages that explain the limits to a reader link to that section and must not
+carry the numbers (a number copied into several files drifts).
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_path_limits_docs.py -q
+"""
+from __future__ import annotations
+
+import importlib.util
+import re
+from pathlib import Path
+
+from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
+from app.modules.session_data import SHORT_HASH_LENGTH
+from utils import path_length
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = ROOT / ".claude" / "design" / "current_limits.md"
+SECTION = "Length of names and folders (the Windows path limit)"
+
+
+def _build_module():
+    spec = importlib.util.spec_from_file_location("build_portable_release", ROOT / "assets" / "scripts" / "build_portable_release.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def written() -> dict[str, int]:
+    text = PAGE.read_text(encoding="utf-8")
+    assert f"## {SECTION}" in text
+    return {name: int(number) for name, number in re.findall(r"^LIMIT (\w+) = (\d+)", text, flags=re.M)}
+
+
+def in_code() -> dict[str, int]:
+    build = _build_module()
+    return {
+        "windows_max_path": path_length.WINDOWS_MAX_PATH,
+        "user_data_budget": path_length.USER_DATA_RELATIVE_BUDGET,
+        "app_folder_budget": path_length.APP_FOLDER_RELATIVE_BUDGET,
+        "zip_path_limit": build.MAX_PATH_IN_ZIP,
+        "audit_suffix_length": len(AUDIT_RECIPE_SUFFIX),
+        "stored_name_limit": path_length.USER_DATA_RELATIVE_BUDGET - len(AUDIT_RECIPE_SUFFIX),
+        "deepest_app_folder": path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) - len("my_data") - 1,
+        "unzip_folder": path_length.WINDOWS_MAX_PATH - build.MAX_PATH_IN_ZIP - 1 - 36 - 1,
+        "short_hash_length": SHORT_HASH_LENGTH,
+    }
+
+
+def test_every_number_written_in_the_limits_section_equals_the_constant_in_the_code():
+    assert written() == in_code()
+
+
+def test_the_check_can_fail_a_changed_constant_is_seen(monkeypatch):
+    monkeypatch.setattr(path_length, "USER_DATA_RELATIVE_BUDGET", path_length.USER_DATA_RELATIVE_BUDGET + 1)
+    assert written() != in_code()
+
+
+def test_the_pages_that_explain_the_limits_link_to_the_section_and_do_not_copy_the_numbers():
+    pages = [ROOT / "docs" / "deployment" / "release_howto.qmd", ROOT / "docs" / "deployment" / "_tester_guide.md", ROOT / "docs" / "user_guide" / "good_practice_recipes.qmd"]
+    numbers = {f"{n} characters" for n in (path_length.USER_DATA_RELATIVE_BUDGET, path_length.APP_FOLDER_RELATIVE_BUDGET, path_length.USER_DATA_RELATIVE_BUDGET - len(AUDIT_RECIPE_SUFFIX))}
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        assert "current_limits.md" in text and "Length of names and folders" in text, page
+        assert not [n for n in numbers if n in text], (page, "a number of the budget is copied here: link to the section instead")

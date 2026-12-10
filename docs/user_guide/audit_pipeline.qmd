@@ -19,8 +19,8 @@ recipe). The Home header gives you **two choices**:
 **Audit mode** is where you remove bad samples, drop unused columns, and filter to the rows you
 want to publish. The audit pipeline is what records every decision you commit in Audit mode so
 your final figures are reproducible and defensible. Every change you commit is captured as an
-**audit node** — a small record that says *what* you changed, *which plots* it applies to, and
-(mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
+**audit node** — a small record that says *what* you changed, *at which place* (a table or a
+plot's result data) it is written, and (mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
 
 ## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
 
@@ -43,14 +43,14 @@ Every removal is named, dated, and justified. You take responsibility for the de
 
 ## How to author audit decisions
 
-There is **one way** to create an audit step, one step at a time (no staged list, no separate Apply button): **show** the table or the plot, **stage** the step, **Try** it, write the **reason**, press **Add to audit pipeline**.
+There is **one way** to create an audit step, one step at a time (no staged list, no separate Apply button): **show** the table or the plot, **stage** the step, **Try** it, write the **reason**, then press **Confirm and add** at each place you have looked at.
 
 1. **Show an item.** In Audit mode choose a place in **Path of the data** and press **Show** (nothing else changes when you only choose). A table shows its table; a plot shows its Result data (T3). The condition is built on the table you see.
 2. **Stage the step.**
    - A **condition**: in the **Filters** panel build a row (column, operator, value) and press "+ Add".
    - A **column drop**: with the Result data (T3) of a plot shown, deselect the columns to drop in the column chooser above the data preview.
 3. **Try it.** In the bar above the table, choose the kind of step ("Condition on rows" or "Drop columns") and press **Try**. Nothing is applied, saved or exported yet.
-4. **Mark, reason, add.** Tick **User verified** on each place you have looked at (advice only), write the **reason** (required) and press **Add to audit pipeline**.
+4. **Reason, then add at each place.** Write the **reason** (required, once for the whole decision). At each place you have looked at, press **Confirm and add**: this records **User verified** with the time and your initials (advice only) and writes the step at that place.
 
 The right sidebar is the **audit panel**: it lists the steps you have **added** for the item shown (the plot shown, or the table shown and the tables above it), each with the place it was written at, whether the place was marked "User verified", its reason and a 🗑 bin. A step is never added without a reason: the button stays disabled and says why.
 
@@ -64,9 +64,9 @@ The scope of a step is the **place** (a table at its tier 1 or tier 2, or the Re
 
 In Audit mode a bar called **Create an audit step** sits above the data preview. Its first line says which item is shown (and, when you chose other places, how many, with their names when you hover). Under it a switch says which kind of step you are making, one at a time: **Condition on rows** (the condition you built in the **Filters** panel on the left with "+ Add", written out in words in the bar) or **Drop columns** (the columns you deselected in the column chooser, named in the bar). The one button **Try** is off, with a short sentence that says why, until the step can be tried. It works on the item shown, also when a **table** is shown, and not only on the Result data (T3) of a plot (a drop only on the Result data of a plot). The answer opens under the button (you can fold it to see the table). Try tells you what the step would do and changes nothing: it is **not applied, not saved and not exported**.
 
-- **Where it is tried.** At the place shown. If you chose other places in **Path of the data**, the place shown must be one of them (otherwise the app says "Show your selection first"), and the step is then tried at **all** the places you chose. If the condition does not fit one of them (the column is not there, or has another type), the app names that place and tries nothing.
+- **Where it is tried.** At the place shown. If you chose other places in **Path of the data**, the place shown must be one of them (otherwise the app says "First clicked shown, N other places not shown. Select individually to show. Nothing was tried.", and tries nothing), and the step is then tried at **all** the places you chose. If the condition does not fit one of them (the column is not there, or has another type), the app names that place and tries nothing.
 - **What you see.** A small panel under the Filters buttons says, for each place, how many rows the step removes **there** ("removes no row" is said plainly: it may mean you chose the wrong place), and what is built from those places (a count and a list, each marked "table changed" or "no row changed"; this is information, not something to tick). Press **Show** beside a place or a reached item to look at it with the step tried. While the app counts, a line says so.
-- **The three states, always in words.** "Original (as read)", "Audited: your applied steps" and "TRIAL: with the step you are trying. Not applied, not saved, not exported." The table, the title, the badge, the band above the table and the figure all say which one you are looking at. An item the step does not change says "The step you are trying does not change this."
+- **The three states, always in words.** "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported." (the words of `audit_place_view.py:74-76`; they are provisional) The table, the title, the badge, the band above the table and the figure all say which one you are looking at. An item the step does not change says "The step you are trying does not change this."
 - **Compare beside a trial.** With Compare on, the left pane is "Before this step" (your applied steps as they are now), the right pane is the trial, and a switch lets you show the original on the left instead.
 - **When a trial ends.** Press **Discard**, or it ends by itself, with one plain notice, when you change the condition, change the places chosen, leave Audit mode, open another recipe, restore a session, or add or remove a step.
 
@@ -88,11 +88,38 @@ With the Result data (T3) of a plot shown, deselect the columns to drop in the c
 
 ### Choosing the place on the "Path of the data"
 
-In Audit mode, below the strip at the top of HOME, the panel **Path of the data** (open when you enter Audit mode) shows the tables and the plots of the recipe as a list and as a map of dots, with arrows from a table to what is built from it. Hover or focus a table to read what it is and what is built from it; click it (or press Enter) to choose it as the place of your step. Choose one place for each independent graph, or press **All original tables of this group**. What is built from the chosen place is marked. **Choosing only stages the place**: nothing on screen changes. The chosen places are listed under the bar ("Chosen places"), each with a button **Show**, and **Show selection** shows the first place you clicked. The place shown is marked with the word "shown", and a band above the data preview says what you are looking at: the table or the Result data (T3), original or audited, and how many other places are chosen and not shown. The data preview, its title, the column chooser and the filter form of the Filters panel all follow the place shown. A condition you are building in the Filters panel belongs to the table shown: it is kept when you show the same table again, and removed (with a notice) when you show another table. The places you chose are the places your step is **tried** at: build the condition on the table shown (the place shown must be one of the places chosen, else the app says "Show your selection first"), press **Try**, and the step is tried at all of them. The switch **Around my selection** hides everything that is neither upstream nor downstream of your choice. A table that no plot reads is a place too: show it, build the filter in the Filters panel on its table, and add it the same way; the table changes and no figure does, and the audited table is in the export made in Audit mode.
+In Audit mode, below the strip at the top of HOME, the panel **Path of the data** (open when you enter Audit mode) shows the tables and the plots of the recipe as a list and as a map of dots, with arrows from a table to what is built from it. Hover or focus a table to read what it is and what is built from it; click it (or press Enter) to choose it as the place of your step. Choose one place for each independent graph, or press **All original tables of this group**. What is built from the chosen place is marked. **Choosing only stages the place**: nothing on screen changes. The chosen places are listed under the bar ("Chosen places"), each with a button **Show**, and **Show selection** shows the first place you clicked. The place shown is marked with the word "shown", and a band above the data preview says what you are looking at: the table or the Result data (T3), original or audited, and how many other places are chosen and not shown. The data preview, its title, the column chooser and the filter form of the Filters panel all follow the place shown. A condition you are building in the Filters panel belongs to the table shown: it is kept when you show the same table again, and removed (with a notice) when you show another table. The places you chose are the places your step is **tried** at: build the condition on the table shown (the place shown must be one of the places chosen, else the app says so and tries nothing), press **Try**, and the step is tried at all of them. The switch **Around my selection** hides everything that is neither upstream nor downstream of your choice. A table that no plot reads is a place too: show it, build the filter in the Filters panel on its table, and add it the same way; the table changes and no figure does, and the audited table is in the export made in Audit mode.
 
 - You choose **one place on a path**. A table and a table built from it cannot both be chosen in one step, and neither can a table and the plot built from it; the app says which two. The first tables of several *original* tables may be chosen together. Two separate steps at different places are fine: they are applied tier by tier (tier 1, then tier 2, then tier 3), and inside a tier in the order you added them.
 - A place where the column of your step is not there (or has another type) stops the trial and is named.
 - A drop of a column that a later join reads as a key is refused at its place, with the join named.
+
+#### What the dots and squares mean
+
+The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
+
+- **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (full)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(full)`, marks a join the app does not follow (anti, right, full, cross, as-of, a join on conditions, or a self-join): the app does not follow this join. Left, inner and semi joins have no mark (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
+- **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
+- **Grey**: can be viewed, cannot be edited (a source file, a figure, a tier 2 that no plot reads).
+- **Teal**: an editable place. You can choose it, and the lineage can be followed from it.
+- **Red**: the lineage cannot be followed yet, because the table has a join kind the app does not follow yet. You can still write a row condition there. A drop of a column that the join may need is refused.
+- **Black**: your current selection.
+- **Yellow**: built from your selection (the items that depend on it).
+- **\***: the item holds an audit step.
+
+Hovering or focusing an item shows what it is and what is built from it. Hovering does not change any colour.
+
+#### Built from
+
+"Built from" means that the item is computed from the place you chose. If you change the place, the items built from it are built again. A change at a table can change several plots, and a plot built from several tables can be changed by more than one place. The panel of the trial lists the tables and plots that a step reaches, with a count.
+
+#### What cannot be chosen, and why
+
+- A **source file** is read-only: it is shown with "Show", but no step is written at it.
+- A **figure** is a picture: it is not a place. Choose the Result data (T3) of the plot instead.
+- A **tier 2 table that no plot reads** is shown, but it is not a place where a step can be written.
+- The **metadata table** is not a place for an audit step (the recipe maker can tidy it in the recipe itself).
+- **Two places on one path** cannot be chosen together (a table and a table or plot built from it). The app says which two.
 
 A typical case: the app adds a line "missing in original table" for a sample that has no ResFinder result (its marker column `ResFinder_not_in_original_data` is true). To leave these lines out of every analysis built from ResFinder, filter on the marker at the **tier 1 of ResFinder**, with your reason. The plots that read those lines lose them; a plot that does not read them keeps its table and says so in its badge; a plot built from other tables is not touched.
 
@@ -104,7 +131,7 @@ When you export while you are in **Audit** mode, every table that an audit step 
 
 ### The audit recipe of an export made in Audit mode
 
-An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audited.yaml`. It is the original recipe with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It is a recipe like any other: put the file in the recipes folder with the data it reads (its data references are the original's, the data files are not copied) and the app opens it and runs it on its own, with no session. Running it gives the audited tables at every tier and the audited Result data (T3) of every plot of that export. The README and the report say where it is.
+An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It is a recipe like any other: put the file in the recipes folder with the data it reads (its data references are the original's, the data files are not copied) and the app opens it and runs it on its own, with no session. Running it gives the audited tables at every tier and the audited Result data (T3) of every plot of that export. The README and the report say where it is.
 
 ### Writing good reasons {#writing-good-reasons}
 
@@ -121,7 +148,7 @@ The reason field is the only free-text part of the audit trail. It's what a revi
 
 - `Bad sample.` — what made it bad? by whose judgement? when?
 - `Not relevant.` — to what? on what grounds?
-- `Test.` — don't commit test nodes; use "Reset filters" instead.
+- `Test.` — don't commit test nodes; use the **Reset** button of the Filters panel instead, or **Discard** the trial.
 
 The reason isn't just for others — it's for you in six months when you're responding to reviewer comments. A reason that would satisfy a reviewer is the right bar to aim for.
 
@@ -133,7 +160,7 @@ When you target a primary key with an audit decision, SPARMVET applies extra rul
 
 ### Dropping a primary-key column is **blocked where a later join still uses it**
 
-You can't add a `drop_column` node for a join key (for example `sample_id`) when a later join of your recipe still uses that column: the link between your tables would break. The refusal is given for that place only. Where no later join uses the column, for example a drop in a plot's own steps, the drop is allowed. Steps written in the recipe itself are never refused. If you press "Try the drop" with such a primary key in the deselected list, the message names the join that needs the column and says to use a row filter instead; nothing is tried.
+You can't add a `drop_column` node for a join key (for example `sample_id`) when a later join of your recipe still uses that column: the link between your tables would break. The refusal is given for that place only. Where no later join uses the column, for example a drop in a plot's own steps, the drop is allowed. Steps written in the recipe itself are never refused. If you press **Try** with such a primary key among the deselected columns, the message names the join that needs the column and says to use a row filter instead; nothing is tried.
 
 If your need is to *anonymize* the IDs in the published report (e.g. the journal asks you not to expose internal sample IDs), that is a different problem and currently outside SPARMVET's scope. For now, the report shows whatever IDs your data analysis recipe uses; consider relabelling samples *before* assembly if anonymization is a hard requirement.
 
@@ -186,9 +213,20 @@ Your long-format table has rows like `(sample, gene, similarity)`. You want simi
 
 ## Saving and restoring your work
 
-Every time you add a step ("Add to audit pipeline") or remove one, your added audit steps are saved to a **T3 ghost** file alongside the assembly results (a trial and a condition you are still building are never saved). If you close SPARMVET and come back later with the same data analysis recipe and the same data files, the ghost is restored automatically: your audit steps reappear in their places exactly as you left them.
+Each session belongs to one recipe (its content) and one set of main data. Every time you add a step or remove one, the session is saved. A trial and a condition you are still building are never saved.
 
-If your data files have changed since the last session, SPARMVET notices and warns you: the assembly is rebuilt, but the audit steps persist (a row filter on `sample_id == S2` keeps applying as long as `sample_id` exists in the new data; the audit pipeline doesn't care that the assembly was redone).
+Nothing is restored or loaded by itself. When you choose a template, the app lists its sessions ("Sessions of this template") and loads nothing: press **Continue this session** to carry on with one, or **Start a new session with data I choose** to begin with your own data. A template that comes with example data then asks "Replace it or continue"; a template without example data (for example the cgMLST pair template) shows its tables as waiting until you upload the files in **Data Import**. You can also open the **Session Management** panel in the left sidebar and press **Restore** on a session.
+
+The panel has these actions (the words are as built):
+
+- **Restore**: loads the newest save of the session. It is refused, and nothing is applied, when the session was made on other main data (the app names each table that differs, with its file name and date) or belongs to another recipe. A different metadata file is not a refusal: the app restores and gives a notice.
+- **Export Active Session (.zip)**: downloads the session folder (its register and its saves, no data) for archiving or sharing.
+- **Import a .zip session**: loads a session exported by another person or another machine. If the app already has a session for the same recipe content and the same data, the import is refused and the app names the stored session: use it, or delete it and import again. You are asked to choose Replace, Keep both or Cancel only when the same session key comes with different data.
+- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove the session and its saves. The copies of data you uploaded that only this session used are removed too, and the dialog names them with their size.
+
+If the template file has changed since the session was made, the app tells you before it builds anything from the changed file. **Keep my copy** goes on with the old session on its own copy of the template; **Start a new session on the new template** begins a new session on data you choose, with no audit steps. The old session is not deleted: it stays in the list and you can continue it later. A changed template on the same data is always a new session.
+
+If your data files have changed since the last session, SPARMVET notices and warns you. The audit steps are NOT carried to the new data: they stay with the session made on the old data. When you open the recipe on the new data, the steps of the old session are set aside (they come back only for the same data), and a session made on other data cannot be restored (the app says why). A step is never applied to data it was not written for.
 
 A session file saved by an older version of the app is refused with a plain line and is not converted: delete it from the session panel and start again. A restored step whose place the recipe no longer has is refused by the audit copy and the plot or table it would reach says why; it is never applied silently, and you remove it with its bin.
 

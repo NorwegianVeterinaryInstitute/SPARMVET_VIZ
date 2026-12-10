@@ -118,7 +118,6 @@ def check_recipe_file(path: Union[str, Path], profile: str = "run", **kwargs: An
     if raw is None:
         return Result(problems=read_problems, coverage={"structure"})
     kwargs.setdefault("file_stem", path.stem)
-    kwargs.setdefault("base", project_root_of(path))
     if profile == "gallery":
         kwargs.setdefault("bundle_dir", path.parent)
     result = check_recipe(raw, profile, **kwargs)

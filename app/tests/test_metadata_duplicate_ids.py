@@ -24,7 +24,7 @@ from app.modules.orchestrator import DataOrchestrator
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-DEMO = ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"
+DEMO = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 COLUMNS = {"sample_id": "String", "year": "Int64"}
 
 
@@ -41,18 +41,19 @@ def make(tmp_path, meta_text, data_text="sample_id\tyear\ns1\t1\n", strip=False,
     d.mkdir(exist_ok=True)
     (d / "A.tsv").write_text(data_text)
     (d / "meta.tsv").write_text(meta_text)
-    schemas = {"A": minimal_schema(str(d / "A.tsv"), COLUMNS, entity_key="sample_id", strip=strip)}
+    schemas = {"A": minimal_schema(COLUMNS, entity_key="sample_id", strip=strip, label=Path(str(d / "A.tsv")).stem)}
     if extra_table_on_meta_file:
-        schemas["B"] = minimal_schema(str(d / "meta.tsv"), COLUMNS, entity_key="sample_id", strip=strip)
+        schemas["B"] = minimal_schema(COLUMNS, entity_key="sample_id", strip=strip, label=Path(str(d / "meta.tsv")).stem)
     recipe = minimal_recipe("w", schemas=schemas)
-    recipe["metadata_schema"] = minimal_schema(str(d / "meta.tsv"), COLUMNS, entity_key="sample_id", strip=strip, table_id="metadata_schema")
-    write_recipe(tmp_path / "w.yaml", recipe)
+    recipe["metadata_schema"] = minimal_schema(COLUMNS, entity_key="sample_id", strip=strip, table_id="metadata_schema", label=Path(str(d / "meta.tsv")).stem)
+    files = {"A": "A.tsv", "metadata_schema": "meta.tsv", **({"B": "meta.tsv"} if extra_table_on_meta_file else {})}
+    write_recipe(tmp_path / "w.yaml", recipe, data=files)      # W5 (D-0967): the files are listed in the example-data file
     return tmp_path / "w.yaml", d / "meta.tsv"
 
 
 def check(path):
     with contextlib.redirect_stdout(io.StringIO()):
-        return check_data_analysis_recipe_data(path, path.parent, with_ids=False)
+        return check_data_analysis_recipe_data(path, with_ids=False, example_base=Path(path).parent / "data")
 
 
 def test_a_repeated_id_refuses_the_metadata_file_not_the_recipe(tmp_path):
@@ -108,7 +109,7 @@ def test_a_left_join_of_a_repeated_id_multiplies_the_rows_which_is_why_the_file_
 
 
 def test_the_demo_recipe_is_not_refused(tmp_path):
-    result = check_data_analysis_recipe_data(DEMO, ROOT, with_ids=False)
+    result = check_data_analysis_recipe_data(DEMO, with_ids=False)
     assert not [p for p in result.problems if "appear more than once" in p.problem]
 
 
@@ -123,7 +124,7 @@ def candidate(tmp_path, text, ds_id):
 
 
 def orch(tmp_path):
-    return DataOrchestrator(tmp_path, tmp_path)
+    return DataOrchestrator(tmp_path, example_base=tmp_path / "data")
 
 
 def test_an_upload_of_a_metadata_with_a_repeated_id_is_refused_with_the_same_words_and_nothing_is_kept(tmp_path):
@@ -140,12 +141,14 @@ def test_an_upload_of_a_metadata_with_a_repeated_id_is_refused_with_the_same_wor
 def test_an_upload_of_a_clean_metadata_is_accepted(tmp_path):
     make(tmp_path, "sample_id\tyear\ns1\t1\n")
     with contextlib.redirect_stdout(io.StringIO()):
-        verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t1\ns2\t2\n", "metadata_schema")])
-    assert verdicts[0].ok
+        verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t2\n", "metadata_schema")])
+    assert verdicts[0].ok, verdicts[0].error      # S7: the same ids as the session (D-0986), other information
 
 
 def test_an_upload_for_a_data_table_with_a_repeated_id_is_accepted(tmp_path):
-    make(tmp_path, "sample_id\tyear\ns1\t1\n")
+    # the data file differs from the metadata file: W5 tells two tables that read one file by the content (D-0969), and two files of the very same bytes
+    # would be one file (an upload for the one would then be read by the other, here the metadata, and refused)
+    make(tmp_path, "sample_id\tyear\ns1\t1\n", data_text="sample_id\tyear\ns1\t5\n")
     with contextlib.redirect_stdout(io.StringIO()):
         verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t1\ns1\t2\n", "A")])
     assert verdicts[0].ok

@@ -25,13 +25,13 @@ from transformer.data_assembler import DataAssembler
 from utils.config_loader import ConfigManager
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = ROOT / "config/data_analysis_recipes/pipelines"
+PIPELINES = ROOT / "testing/recipes"
 DEMO = "1_test_data_ST22_dummy"
 FOLDER = PIPELINES / DEMO
 FRAGMENT = FOLDER / "wrangling/ResFinder_Metadata_wrangling.yaml"
 REFERENCE_FRAGMENT = FOLDER / "wrangling/AMR_phenotype_reference_wrangling.yaml"
 REFERENCE_FILE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
-RAW = ROOT / "assets/test_data/1_test_data_ST22_dummy"
+RAW = ROOT / "testing/data/1_test_data_ST22_dummy"
 
 # the categories used by the made-up tables below, as the reference table spells them (capital letters: the key is made lower case by the recipe)
 CATEGORY_OF = {"Ampicillin": "Beta-lactams", "Gentamicin": "Aminoglycosides", "Kanamycin": "Aminoglycosides", "Streptomycin": "Aminoglycosides",
@@ -154,13 +154,13 @@ def _plain_counts(threshold: int = 3):
 def engine(tmp_path_factory):
     work = tmp_path_factory.mktemp("multires")
     clear_data_analysis_recipe_cache()
-    orchestrator = DataOrchestrator(PIPELINES, ROOT)
+    orchestrator = DataOrchestrator(PIPELINES)
     raw = ConfigManager(str(PIPELINES / f"{DEMO}.yaml")).raw_config
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)
         t1 = orchestrator.materialize_tier1(DEMO, "ResFinder_with_metadata", work / "rf.parquet", keys=keys).collect()
         plots = {p: orchestrator.materialize_tier3(DEMO, p, work, keys=keys).collect() for p in
-                 ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_prevalence_by_country")}
+                 ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country")}
     return {"t1": t1, "plots": plots, "raw": raw}
 
 
@@ -235,7 +235,7 @@ def test_the_multi_resistance_figures_count_samples_k_of_n_with_a_wilson_interva
 
 
 def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no_hit(engine):
-    table = engine["plots"]["plasmid_prevalence_by_country"]
+    table = engine["plots"]["plasmid_by_country"]
     plasmid = pl.read_csv(RAW / "test_data_PlasmidFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)
     plasmid = (plasmid.with_columns(pl.col("%Identity").cast(pl.Float64), pl.col("%Overlap").cast(pl.Float64))
                .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80)).select("sample_id", "Plasmid").unique())

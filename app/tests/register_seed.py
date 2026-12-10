@@ -33,7 +33,7 @@ def seed_session(sm: SessionManager, folder: Path, recipe_id: str = "my_pipeline
                  label: str = "", steps: list | None = None, saves: int = 0) -> str:
     """Make (or find) the session of `recipe_id` on `files`, label it, and write `saves` saves of `steps`. Returns its id."""
     files = files if files is not None else data_files(folder)
-    register = sm.ensure_register(recipe_id, recipe_sha, files)
+    register = sm.ensure_register(recipe_id, files, copy=tiny_copy(recipe_id))
     session_id = register["session_id"]
     if label:
         sm.set_session_label(session_id, label)
@@ -42,10 +42,34 @@ def seed_session(sm: SessionManager, folder: Path, recipe_id: str = "my_pipeline
     return session_id
 
 
-def write_register(manager: SessionManager, session_id: str, files: dict, recipe_id: str = "tiny", recipe_sha: str = "a" * 64, label: str = "") -> dict:
-    """Write a register with a CHOSEN id (the tests that must name the folder); `ensure_register` is the way the app makes one."""
+def tiny_copy(recipe_id: str):
+    """W2: the flat copy of a template the tests' registers point to (a session has one copy of its template, D-0975): a recipe of one line, enough for the register and the Restore."""
+    from app.modules.recipe_copy import FlatCopy
+    return FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")
+
+
+def kept_tiny_copy(manager: SessionManager, session_id: str, recipe_id: str = "tiny") -> dict:
+    """The record of a tiny copy of the template `recipe_id` (`tiny_copy`) kept in the folder of `session_id` (W4a), for a test that builds a register itself
+    (`sr.new_register(..., session_id=..., recipe_copy=...)`)."""
+    from app.modules import recipe_copy as rc
     from app.modules import session_register as sr
-    register = sr.new_register(recipe_id, recipe_sha, files, label=label, session_id=session_id)
+    folder = manager.root / session_id
+    folder.mkdir(parents=True, exist_ok=True)
+    return rc.keep(folder, tiny_copy(recipe_id), sr.now_iso())
+
+
+def write_register(manager: SessionManager, session_id: str, files: dict, recipe_id: str = "tiny", recipe_sha: str = "a" * 64, label: str = "") -> dict:
+    """Write a register with a CHOSEN id (the tests that must name the folder); `ensure_register` is the way the app makes one. The register points to a kept tiny copy of its
+    template (W2), kept in the session's own folder (W4a); `recipe_sha` is ignored when the copy is kept (the register records the copy's hash) and recorded only when the folder
+    cannot be written."""
+    from app.modules import recipe_copy as rc
+    from app.modules import session_register as sr
+    try:
+        (manager.root / session_id).mkdir(parents=True, exist_ok=True)
+        record = rc.keep(manager.root / session_id, tiny_copy(recipe_id), sr.now_iso())
+    except OSError:
+        record = None
+    register = sr.new_register(recipe_id, recipe_sha, files, label=label, session_id=session_id, recipe_copy=record)
     return sr.write_register(manager.root / session_id, register)
 
 

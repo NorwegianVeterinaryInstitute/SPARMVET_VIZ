@@ -30,7 +30,7 @@ from utils.lineage_data import lineage_of
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES, RAW = ROOT / BASELINE["recipes_dir"], ROOT / BASELINE["raw_data"]
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
 DEMO = "1_test_data_ST22_dummy"
 
 
@@ -68,7 +68,7 @@ def test_an_empty_input_gives_an_empty_map_and_the_same_input_gives_the_same_map
 @pytest.fixture(scope="module")
 def world():
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(RECIPES, RAW)
+    orch = DataOrchestrator(RECIPES)
     loaded = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml")
     book = compose_plan_book(orch, DEMO, loaded)
     lin = lineage_of(loaded.raw, book)
@@ -330,23 +330,105 @@ def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
     by = {n["id"]: n for n in data["nodes"]}
     anchor = lin.node("T1:ST22_Anchor")
     tag = by["T1:ST22_Anchor"]["made_of"]
-    assert tag.startswith("= ") and tag.endswith(" + meta") and len(anchor.made_of) >= 1
+    assert tag.startswith("= ") and len(anchor.made_of) >= 1
     assert all(name in tag for name in anchor.made_of)
-    assert any(line == f"Made of: {tag[2:]}." for line in by["T1:ST22_Anchor"]["detail"])
+    assert "Made of, in order:" in by["T1:ST22_Anchor"]["detail"]
     for n in data["nodes"]:
         if n["table_kind"] != "joined":
             assert n["made_of"] == "", "only a joined table says what it is made of"
     assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
 
 
-def test_made_of_tag_edge_cases():
+def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_inner_join(world):
+    """ST22_Anchor joins the metadata SECOND and APEC LAST as an inner join (the defect of 2026-12-02: the tag put meta last and hid the inner join)."""
+    lin, data = world
+    by = {n["id"]: n for n in data["nodes"]}
+    tag = by["T1:ST22_Anchor"]["made_of"]
+    parts = tag[2:].split(" + ")
+    assert parts[0] == "FastP" and parts[1] == "meta" and "APEC" in parts[-1]
+    assert tag.count("(") == 0, "left and inner joins are followed: no mark (D-0998)"
+    detail = by["T1:ST22_Anchor"]["detail"]
+    steps = [ln for ln in detail if ln[:2] in {f"{k}." for k in range(1, 10)}]
+    assert steps[0].startswith("1. FastP (base table)") and steps[1].startswith("2. left join with the metadata on sample_id")
+    assert steps[-1].startswith("6. inner join with") and "VF_gene" in steps[-1] and "keeps only the rows found in both" in steps[-1]
+    assert any("appears more than once on the right adds rows" in ln for ln in detail)
+    anchor = lin.node("T1:ST22_Anchor")
+    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 4 + ["inner"]
+
+
+def _node(**kw):
     from utils.lineage_data import LineageNode
+    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", brings_metadata=False,
+                n_steps=0, columns=None, columns_note="", shown="X")
+    base.update(kw)
+    return LineageNode(**base)
+
+
+def test_made_of_tag_marks_only_the_joins_the_app_does_not_follow():
     from app.modules.lineage_view import made_of_tag
-    base = dict(id="x", kind="T1", tier=1, name="x", table_kind="joined", what="", ui_label="", description="", choosable=True, not_choosable_reason="", n_steps=0, columns=None, columns_note="", shown="X")
-    assert made_of_tag(LineageNode(brings_metadata=False, made_of=("A", "B"), **base)) == "= A + B"
-    assert made_of_tag(LineageNode(brings_metadata=True, made_of=("A",), **base)) == "= A + meta"
-    assert made_of_tag(LineageNode(brings_metadata=True, made_of=(), **base)) == "= meta"
-    assert made_of_tag(LineageNode(brings_metadata=False, made_of=(), **base)) == ""
+    from utils.lineage_data import JoinStep
+    def tag(*hows):
+        return made_of_tag(_node(join_base="A", joins=tuple(JoinStep(k + 1, h, "B%d" % k, False, (("id",), ("id",))) for k, h in enumerate(hows))))
+    assert tag("left", "left", "left") == "= A + B0 + B1 + B2"
+    assert tag("left", "inner", "semi") == "= A + B0 + B1 + B2", "followed kinds carry no mark (D-0998)"
+    for how in ("asof", "anti", "right", "full", "cross", "conditions"):
+        assert tag("left", how) == f"= A + B0 + B1 ({how})", how
+    assert tag("full", "left") == "= A + B0 (full) + B1"
+    # a self-join (the right table is the base or already joined) is marked whatever its kind
+    node = _node(join_base="A", joins=(JoinStep(1, "left", "A", False, (("id",), ("id",))), JoinStep(2, "inner", "B", False, ()), JoinStep(3, "inner", "B", False, ())))
+    assert made_of_tag(node) == "= A + A (self-join) + B + B (self-join)"
+
+
+def test_the_mark_follows_followed_joins_without_other_edits(monkeypatch):
+    from app.modules import lineage_view
+    from utils import step_effects
+    from utils.lineage_data import JoinStep
+    node = _node(join_base="A", joins=(JoinStep(1, "full", "B", False, ()),))
+    assert lineage_view.made_of_tag(node) == "= A + B (full)"
+    monkeypatch.setattr(step_effects, "FOLLOWED_JOINS", step_effects.FOLLOWED_JOINS + ("full",))
+    assert lineage_view.made_of_tag(node) == "= A + B"
+
+
+def test_a_joined_table_with_no_readable_join_step_shows_the_set_and_says_so():
+    from app.modules.lineage_view import made_of_lines, made_of_tag
+    node = _node(made_of=("A", "B"), brings_metadata=True)
+    assert made_of_tag(node) == "= A + B + meta"
+    lines = made_of_lines(node)
+    assert lines[0] == "Made of: A + B + meta." and "order and the kind of the joins are not shown" in lines[1]
+    assert made_of_tag(_node(brings_metadata=True)) == "= meta" and made_of_tag(_node()) == "" and made_of_lines(_node()) == []
+
+
+def test_the_join_steps_are_read_from_the_recipe_and_an_unreadable_one_gives_only_the_set():
+    import copy
+    from utils.lineage_data import _joins_of
+    steps = [{"action": "polars_join", "right_ingredient": "B", "on": ["id"]}, {"action": "polars_filter"}, {"action": "polars_join", "right_ingredient": "C", "how": "inner", "left_on": "a", "right_on": "b"}]
+    got = _joins_of(steps, lambda t: t.upper() + "!")
+    assert [(j.number, j.how, j.right, j.keys) for j in got] == [(1, "left", "B!", (("id",), ("id",))), (3, "inner", "C!", (("a",), ("b",)))]
+    bad = copy.deepcopy(steps)
+    del bad[2]["right_ingredient"]
+    assert _joins_of(bad, str) == () and _joins_of([{"action": "polars_filter"}], str) == ()
+
+
+def test_equal_display_names_keep_their_id_in_brackets_in_the_tag():
+    import copy
+    from utils.lineage_data import lineage_of as lof
+    from utils import recipe_tiers
+    raw = copy.deepcopy(load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw)
+    for name in ("ResFinder", "MLST"):
+        recipe_tiers.collection_body(raw, name)["ui_label"] = "Same name"
+    tag = made_of_tag_of(lof(raw, None).node("T1:ST22_Anchor"))
+    assert "Same name (ResFinder)" in tag and "Same name (MLST)" in tag, tag
+
+
+def made_of_tag_of(node):
+    from app.modules.lineage_view import made_of_tag
+    return made_of_tag(node)
+
+
+def test_the_tag_in_the_list_line_dot_and_text_area_is_one_text(world):
+    _lin, data = world
+    n = {x["id"]: x for x in data["nodes"]}["T1:ST22_Anchor"]
+    assert n["made_of"] and n["detail"].count("Made of, in order:") == 1 and n["line"] == "ST22 Anchor: Table, T1 [+ meta]"
 
 
 # ---------------------------------------------------------------- the source files and the figures: viewable, never a place (Eve, 2026-12-01; wording PROVISIONAL)
@@ -407,8 +489,8 @@ def test_a_recipe_with_no_metadata_and_a_plot_that_reads_a_table_directly_has_so
 def test_the_legend_names_the_shapes_and_the_colours_by_their_meaning_and_every_class_drawn_is_in_it(world):
     lin, data = world
     legend = data["legend"]
-    assert [i["text"].split(":")[0] for i in legend] == ["square", "circle", "grey", "green", "black", "red"]
+    assert [i["text"].split(":")[0] for i in legend] == ["square", "circle", "grey", "teal", "red", "black", "yellow", "*"]
     classes = {n["cls"] for n in data["nodes"]}
     legend_classes = {i["cls"] for i in legend if i["kind"] == "colour"}
-    assert classes <= legend_classes == {"viewonly", "place", "chosen", "red"}, "the legend lists every colour the map can draw (black and red when something is chosen or unfollowed)"
+    assert classes <= legend_classes == {"viewonly", "place", "red", "chosen", "built"}, "the legend lists every colour the map can draw (black and red when something is chosen or unfollowed)"
     assert all(i["text"] for i in legend)

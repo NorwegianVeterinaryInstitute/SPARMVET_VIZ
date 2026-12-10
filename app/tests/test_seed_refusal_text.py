@@ -4,7 +4,7 @@
 that is used is written). Three places show it, and each must say the problem AND the fix:
 
 - the plot factory raises one `VisualizationError` built by `plot_failure()`: "Plot 'p', layer 1 (geom_point): ... Fix: ...";
-- HOME draws "Render error:" + that message in the plot's place, and the Blueprint preview shows "Render error: " + the same
+- HOME draws "Render error" + that message (the one error picture) in the plot's place, and the Blueprint preview shows "Render error: " + the same
   message (both handlers interpolate the exception text; a test below reads them so a change of that line is seen);
 - a recipe that writes it does not pass the load gate: HOME lists it among the rejected recipes with the checker's problem
   and its tip (`rejected_recipe_text`), and Blueprint's Validate shows the same problems.
@@ -65,7 +65,7 @@ def screen_text(source: Path, marker: str) -> str:
 def test_home_and_blueprint_show_the_whole_message_of_a_render_error():
     """Both screens draw the exception text itself (HOME: `plot_read_error_text(..., e)`, which starts with `str(e)`; Blueprint: `str(e)`),
     so the problem and the fix reach the user."""
-    home = screen_text(ROOT / "app/handlers/home_theater.py", 'f"Render error:\\n{plot_read_error_text(')
+    home = screen_text(ROOT / "app/handlers/home_theater.py", 'error_figure("Render error", readable_error(plot_read_error_text(')
     assert "plot_read_error_text(cfg.raw_config, p_id, e)" in home
     blueprint = screen_text(ROOT / "app/modules/wrangle_studio.py", 'return None, f"Render error: {msg}"')
     assert "msg = str(e)" in blueprint
@@ -73,7 +73,9 @@ def test_home_and_blueprint_show_the_whole_message_of_a_render_error():
     from app.modules.orchestrator import plot_read_error_text
     home_text = plot_read_error_text({}, "p", refusal([{"name": "geom_point", "params": {"position": "jitter", "random_state": None}}]))
     assert home_text == message, "a plot without tier-3 steps: HOME shows the whole message as it is"
-    for shown in (f"Render error:\n{home_text}", f"Render error: {message}"):          # what each screen draws
+    from app.modules.plot_error_figure import error_figure, readable_error
+    home_picture = " ".join(t.get_text() for t in error_figure("Render error", readable_error(home_text)).texts).replace("\n", " ")      # what HOME draws (the one error picture, the plan of the engine cut)
+    for shown in (home_picture, f"Render error: {message}"):          # what each screen draws
         assert "Plot 'p', layer 1 (geom_point)" in shown and "Fix: write a number: random_state: 0" in shown
 
 

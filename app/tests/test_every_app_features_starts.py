@@ -13,12 +13,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 
 REPO = Path(__file__).resolve().parents[2]
-LOCAL = "config/deployment/local/local.yaml"
-PIPELINE = "config/deployment/pipeline_test/pipeline_test.yaml"
+LOCAL = "testing/deployments/local.yaml"
+PIPELINE = "testing/deployments/pipeline_test.yaml"
 CASES = [
     ("developer", LOCAL),
     ("qa", LOCAL),
@@ -26,8 +27,8 @@ CASES = [
     ("pipeline-exploration-advanced", PIPELINE),
     ("pipeline-exploration-simple", PIPELINE),
     ("pipeline-static", PIPELINE),
-    ("demo-vetinst", "config/deployment/demo/demo-vetinst.yaml"),
-    ("web-demo", "config/deployment/demo/web-demo.yaml"),
+    ("demo-vetinst", "testing/deployments/demo-vetinst.yaml"),
+    ("web-demo", "testing/deployments/web-demo.yaml"),
 ]
 # app features whose blueprint_enabled flag is on: the Blueprint Architect tab must exist and open
 WITH_BLUEPRINT = {"developer", "qa", "standalone"}
@@ -60,7 +61,7 @@ def test_every_shipped_app_features_is_covered():
 def test_app_features_renders_home_without_server_error(page: Page, tmp_path, app_features, deployment):
     log = tmp_path / "server.log"
     port = _free_port()
-    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=deployment)
+    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=with_fresh_user_data(deployment, tmp_path))
     if deployment == LOCAL:
         # D2 (D-0741): the local deployment names no recipe and its selector is visible, so HOME opens on the empty choice and builds nothing; this test is about
         # the Home that is built, so the run names the recipe (the empty choice has its own browser test: test_home_no_recipe_at_start_browser.py)
@@ -83,13 +84,13 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             # processing_issues_ui (then pipeline_issues_ui) was defined but never mounted in any
             # app features, for every app features, since the original commit. Left sidebar, not
             # right, so this must hold even for pipeline-static (no right sidebar at all).
-            assert page.locator("#processing_issues_ui").count() == 1, \
-                "Processing Issues output must be mounted in every app features (left sidebar, never gated)"
+            # the banner is drawn before the left sidebar is: wait for the output (a condition), then check it is there once. An immediate count() saw 0
+            # in a long loaded run (2026-12-01) and passed alone; an output that is never mounted still fails, after the wait.
+            expect(page.locator("#processing_issues_ui"), "Processing Issues output must be mounted in every app features (left sidebar, never gated)").to_have_count(1, timeout=60_000)
             # 2026-11-08: Alerts moved from the right sidebar to the left (between Navigation
             # and the accordion) for the same reason — pipeline-static/pipeline-exploration-simple
             # have no right sidebar at all.
-            assert page.locator("#notification_log_panel_ui").count() == 1, \
-                "Alerts output must be mounted in every app features (left sidebar, never gated)"
+            expect(page.locator("#notification_log_panel_ui"), "Alerts output must be mounted in every app features (left sidebar, never gated)").to_have_count(1, timeout=60_000)
             # slice B: the header strip. The data choice exists with interactivity; the mode switch only with the audit on; Compare only in
             # Audit mode (so never in the first view of a setup). simple: Exploration without a switch; static: no strip.
             flags = _flags(app_features)

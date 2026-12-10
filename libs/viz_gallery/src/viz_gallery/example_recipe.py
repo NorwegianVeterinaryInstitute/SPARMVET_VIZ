@@ -1,21 +1,20 @@
 # engine: python-polars (builds a gallery example recipe and reads its data with Polars)
 """A gallery example written as a standard recipe (format 1): build it, write it as text, generate its data contract.
 
-A gallery example is a standard recipe with one schema, one group and one plot (spec section 9, D1). Two writers need
-the same form: `GalleryManager.submit_example` (a new example) and `assets/scripts/convert_gallery_examples.py` (the
-examples of the old compact form). Both call this module, so there is one form.
+A gallery example is a standard recipe with one schema, one group and one plot (spec section 9, D1). The writer
+`GalleryManager.submit_example` (a new example) calls this module, so there is one form.
 
 The data contract (`data_contract`) is generated from the example's own data file: the columns, the Polars type of
 each, and the texts that often mean "missing" where they really occur. It is a proposal that a person reviews; the
 notes it returns say what to look at.
 
-Consumed by: gallery_manager.py, assets/scripts/convert_gallery_examples.py. No Shiny import.
+Consumed by: gallery_manager.py. No Shiny import.
 If deleted: no gallery example can be written in the standard form.
 
 # @deps
 # provides: function:example_recipe, function:dump_example, function:data_contract, function:data_summary, function:plot_summary, constant:SCHEMA_ID, constant:GROUP_ID, constant:DATA_FILE
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_migration.py (SANITISER_TEXTS), libs/utils/src/utils/polars_types.py
-# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py, assets/scripts/convert_gallery_examples.py
+# consumed_by: libs/viz_gallery/src/viz_gallery/gallery_manager.py
 # doc: .claude/design/recipe_format_spec.md (section 9; D1, D2, D7)
 # @end_deps
 """
@@ -91,26 +90,32 @@ def plot_summary(plot_spec: dict) -> str:
     return f"Drawn with {geom}; {pairs}." if pairs else f"Drawn with {geom}."
 
 
-def example_recipe(*, example_id: str, label: str, data_path: str, fields: Dict[str, dict], taxonomy: Dict[str, str],
+def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxonomy: Dict[str, str],
                    plot_id: str, plot_spec: dict, description: str = "", data_description: str = "",
                    plot_description: str = "", submission_date: Optional[str] = None,
+                   contact: str = "", source_url: str = "",
                    tier1: Optional[list] = None, tier2: Optional[list] = None, tier3: Optional[list] = None) -> dict:
     """The standard recipe of one gallery example (spec section 9): one schema, one group, one plot.
 
-    `taxonomy` holds the five typed axes; `geom` is not written (it is read from the layers). The steps of the example
+    The recipe names no data file (W5, D-0967): the data of an example is its bundle's own `example_data.tsv` (rules_gallery_standards.md section 1),
+    which the Gallery reads by that rule. `taxonomy` holds the five typed axes; `geom` is not written (it is read from the layers). The steps of the example
     go where the format puts them: `tier1` and `tier2` in the schema, `tier3` on the plot entry, each as a mapping with `steps`.
     """
     typed = spec()["gallery"]["axes"]
     info: Dict[str, Any] = {"ui_label": label}
     if description:
         info["description"] = description
+    if contact:
+        info["contact"] = contact
     if submission_date:
         info["submission_date"] = str(submission_date)
+    if source_url:
+        info["source_url"] = source_url
     schema: Dict[str, Any] = {"ui_label": "Example data"}
     if data_description:
         schema["description"] = data_description
     schema.update({
-        "source": {"type": "local_tsv", "path": data_path},
+        "source": {"type": "local_tsv"},
         "null_values": [],
         "strip": True,
         "input_fields": {column: dict(definition) for column, definition in fields.items()},

@@ -41,8 +41,8 @@ CATALOGS = checker_catalogs()
 
 def recipe() -> dict:
     """A, B (joined on `sample_id`, J) and a plot on J; A has `v` (Float64), B has `w` (Int64) and `g` (String, not a key)."""
-    a = minimal_schema("data/A.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id")
-    b = minimal_schema("data/B.tsv", {"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id")
+    a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='A')
+    b = minimal_schema({"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id", label='B')
     j = minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}])
     plots = {"p": {"ui_label": "P", "target_dataset": "J", "mapping": {"x": "sample_id"}, "layers": [{"name": "geom_bar"}]}}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"J": j}, plots=plots)
@@ -148,7 +148,7 @@ def test_the_same_key_dropped_after_the_join_that_reads_it_is_allowed(place):
 def test_the_declared_key_of_a_table_that_no_join_uses_is_not_refused_for_being_declared_PROVISIONAL():
     """ADAPTED (D-0358, D-0297): D-0297 names JOIN keys, D-0358 says by place, so the declared key of a table is no reason to refuse (the walk records it as information)."""
     raw = recipe()
-    raw["data_schemas"]["C"] = minimal_schema("data/C.tsv", {"cid": "String", "x": "Float64"}, entity_key="cid")
+    raw["data_schemas"]["C"] = minimal_schema({"cid": "String", "x": "Float64"}, entity_key="cid", label='C')
     assert "cid" not in join_keys.recipe_join_keys(raw)
     audit = start_audit(raw, AUD)
     add_step(audit, "T1:C", {"action": "polars_drop", "columns": ["cid"]}, "why")
@@ -206,18 +206,16 @@ def test_the_sentence_is_one_text_for_the_copy_the_integrity_check_and_the_check
 
 
 def _shipped():
-    return sorted(glob.glob(str(ROOT / "config" / "data_analysis_recipes" / "*" / "*.yaml")))
+    return sorted(glob.glob(str(ROOT / "testing" / "recipes" / "*.yaml")) + glob.glob(str(ROOT / "testing" / "recipes" / "retest" / "*.yaml")))
 
 
 # the join keys of the shipped recipes that have any, read once from their own join steps (the key columns of `polars_join*` steps in `joins.*.tier1/tier2`); a recipe not
 # listed has none. Pinned by hand, so a change of the rule (or of a recipe) shows here.
 SHIPPED_JOIN_KEYS = {
     # `_drug_key` and `phenotype_key` are the two sides of the look-up of the antimicrobial category in ResFinder_with_metadata (the drug name in lower case); the first is dropped after the join
-    "pipelines/1_test_data_ST22_dummy.yaml": ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"],
-    "pipelines/figshare_integration.yaml": ["sample_id"],
-    "templates/complex_template.yaml": ["sample_id"],
-    "templates/e_coli.yaml": ["sample_id"],
-    "templates/simple_template.yaml": ["sample_id"],
+    "1_test_data_ST22_dummy.yaml": ["Gene_name", "VF_gene", "_drug_key", "phenotype_key", "sample_id"],
+    "figshare_integration.yaml": ["sample_id"],
+    "cgmlst_hamming.yaml": ["k"],
 }
 
 
@@ -241,7 +239,7 @@ def test_the_join_keys_of_every_shipped_recipe_are_the_pinned_ones(path):
     raw, _ = load_recipe(path)
     if not isinstance(raw, dict):
         pytest.skip("no recipe")
-    expected = SHIPPED_JOIN_KEYS.get(str(Path(path).relative_to(ROOT / "config" / "data_analysis_recipes")), [])
+    expected = SHIPPED_JOIN_KEYS.get(str(Path(path).relative_to(ROOT / "testing" / "recipes")), [])
     assert _keys_read_independently(raw) == expected
     assert join_keys.recipe_join_keys(raw) == expected
     assert extract_primary_keys(raw) == expected
@@ -249,7 +247,7 @@ def test_the_join_keys_of_every_shipped_recipe_are_the_pinned_ones(path):
 
 def test_the_declared_entity_key_of_a_shipped_recipe_is_the_pinned_one():
     """ADAPTED: `join_keys.entity_key_columns` (the declared keys by name over the recipe) is gone with the refusal by name (D-0358); the graph says which table declares which key."""
-    raw, _ = load_recipe(str(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml"))
+    raw, _ = load_recipe(str(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"))
     graph = build_graph(raw)
     declared = sorted({k for table in graph.collections() for k in graph.declared_entity_keys(table)})
     assert declared == ["sample_id"]

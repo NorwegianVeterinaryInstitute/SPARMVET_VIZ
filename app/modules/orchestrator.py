@@ -1,8 +1,8 @@
 # engine: python-polars (runs the tiers through the engine entry, types tables as LazyFrame and catches Polars errors)
 # @deps
-# provides: method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:stored_stem, constant:STORED_SEPARATOR (the one naming of every stored table, `<recipe id>@<table>`, D-0771), constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies, exception:StoredFileMissing, method:file_place (the usual place of a dataset file, without the mapping: Data Import reads its format and the tables that share it), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
+# provides: method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:_ids_of (the ids of a table as read, kept by the bytes of its file and its declarations), constant:IDS_MEMO_LIMIT, method:id_report (the three checks of the ids, D-0581, D-0590), method:_completed (the completion of the ids at the read, D-0613), function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:stored_stem, constant:STORED_SEPARATOR (the one naming of every stored table, `<recipe id>@<table>`, D-0771), constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
-# consumes: app/modules/data_store.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py, libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
+# consumes: app/modules/session_data.py (SessionFile: a table of the per-session mapping), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants, complete_table, read_ids, build_report, plan_material), app/modules/cache_keys.py (canonical_hash: the key of the ids memo), app/modules/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py (validate_read: the read in full of a source file, ADR-034), libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/modules/engine_registry.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, app/modules/cache_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
 # consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
@@ -17,10 +17,11 @@ from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, complete_table, declared_id_columns, duplicate_ids, participant_of, participants,
                                  plan_material, read_ids, union_of)
-from ingestion.ingestor import DataIngestor, find_dataset_file
+from ingestion.ingestor import find_dataset_file, ingest, validate_read
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
-from app.modules.data_store import SessionFile
+from app.modules.session_data import SessionFile, user_file_name
+from utils.example_data import example_data_file_of, read_example_data
 from app.modules.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
 from app.modules.cache_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, canonical_hash, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
@@ -66,13 +67,8 @@ def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> P
     return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
 
 
-# data_lookup (deployment file): where the data of a dataset is found.
-#   data_analysis_recipe_paths: the source.path written in the data analysis recipe (development default)
-#   by_dataset_id:  a file named after the dataset id in the raw_data location (a pipeline delivers it)
 # How many sets of ids `DataOrchestrator._ids_of` keeps in memory (the oldest goes first). PROVISIONAL.
 IDS_MEMO_LIMIT = 512
-
-DATA_LOOKUP_CHOICES = ("data_analysis_recipe_paths", "by_dataset_id")
 
 # The sub-folder of one import (<imports_dir>/<recipe id>/) that holds its data files.
 IMPORT_DATA_FOLDER = "data"
@@ -90,15 +86,37 @@ class JoinParts:
 
 
 class StoredFileMissing(IngestionError):
-    """A table of the per-session mapping whose copy in the app's store is gone (deleted outside the app). Told plainly wherever the table is read; the recipe's own
-    file is never read in its place (that would change the data of the session in silence). PROVISIONAL wording."""
+    """A table of the per-session mapping whose copy (in the session's folder, or in the view's intake folder before the session exists) is gone (deleted outside the app). Told plainly
+    wherever the table is read; the recipe's own file is never read in its place (that would change the data of the session in silence). PROVISIONAL wording."""
 
     def __init__(self, ds_id: str, stored: SessionFile):
         self.ds_id, self.stored = ds_id, stored
         super().__init__(
-            f"The data of the table '{ds_id}' in this session is the copy the app kept of the uploaded file '{stored.original_name or stored.rel}' "
-            f"(data_hashed/{stored.rel}), and that copy is no longer there: it was deleted outside the app.",
+            f"The data of the table '{ds_id}' in this session is the copy the session holds of the uploaded file '{stored.original_name or stored.rel}' "
+            f"({stored.path}), and that copy is no longer there: it was deleted outside the app.",
             tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the recipe's own data.")
+
+
+class NoSessionFile(IngestionError):
+    """W4b (D-0966, D-0968, D-0970, D-0764): a table of a template that this view reads ONLY from the session (a template with an example-data file, in HOME) has no file in the
+    session yet. Never replaced in silence by the recipe's own path: the table waits for its file and is named. PROVISIONAL wording."""
+
+    def __init__(self, ds_id: str):
+        self.ds_id = ds_id
+        super().__init__(
+            f"The table '{ds_id}' has no data file in this session yet.",
+            tip="Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.")
+
+
+class NoDataFile(IngestionError):
+    """W5 (D-0967, D-0968, D-0970): a table read where there is no session (a script, a test of the engine, a Gallery example, BLUEPRINT's check) whose file the
+    example-data file of the recipe does not name, or names and cannot be used. The recipe holds no data path, and nothing looks for a file by the table id or a
+    path: the table has no file and is named. PROVISIONAL wording."""
+
+    def __init__(self, ds_id: str, why: str):
+        self.ds_id = ds_id
+        super().__init__(f"The table '{ds_id}' has no data file: {why}.",
+                         tip="Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session.")
 
 
 @dataclass(frozen=True)
@@ -191,48 +209,214 @@ class DataOrchestrator:
     Ensures the UI remains 'Thin' by delegating heavy processing to libraries.
     """
 
-    def __init__(self, data_analysis_recipes_dir: Path, raw_data_dir: Path, data_lookup: str = "data_analysis_recipe_paths",
-                 imports_dir: Path | None = None):
+    def __init__(self, data_analysis_recipes_dir: Path, *, imports_dir: Path | None = None, copy_opener=None, intake_dir: Path | None = None,
+                 pipeline_data: Path | None = None, example_base: Path | None = None):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
-        self.raw_data_dir = raw_data_dir
-        if data_lookup not in DATA_LOOKUP_CHOICES:
-            raise ValueError(f"data_lookup must be one of {DATA_LOOKUP_CHOICES}, got {data_lookup!r}")
-        self.data_lookup = data_lookup
-        self.discover_by_dataset_id = data_lookup == "by_dataset_id"
+        # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app (the form of an example-data file, D-1022), named by the deployment (`pipeline_data`;
+        # SPARMVET_PIPELINE_DATA overrides it, `app.modules.pipeline_data.resolve_pipeline_data`). None: not a pipeline deployment. With it, HOME reads every recipe ONLY from the
+        # session (`reads_only_session`) and the paired recipe gets the listed files copied in with no question (`pipeline_data.take_pipeline_data`). PROVISIONAL (the builder's).
+        self.pipeline_data = Path(pipeline_data) if pipeline_data else None
+        # W6: per recipe, why the pipeline's handoff was refused in this view (plain sentences; nothing was imported). Read by HOME's data status (`view_data_status`).
+        self._pipeline_refused: dict[str, tuple] = {}
+        # W4a (D-1034): the INTAKE folder of this view (`session_data`): an upload, and the flat copy of a template chosen on data that has no session yet, wait here until HOME's sync
+        # writes the register and copies them into the session's own folder. One per browser session (`server.py`); scratch, removed at the start of the app. None: no uploads here.
+        self.intake_dir = Path(intake_dir) if intake_dir is not None else None
+        # W2 (D-0954, D-0975): the opener of the session's flat copy of a template (`recipe_copy.CopyOpener`), asked by `recipe_file` when this view has no run for a recipe. HOME's
+        # orchestrator always has one (`server.py`), so every reader of HOME reads the session's copy, never the template. None: a context with no sessions (a script, a test of the engine)
+        # runs the recipe file it names.
+        self.copy_opener = copy_opener
         # The folder that holds one sub-folder per recipe imported from a bundle (bundle_importer.py):
         # <imports_dir>/<recipe id>/data/<dataset id>.tsv. Its existence for a recipe id is the record of the import.
         self.imports_dir = Path(imports_dir) if imports_dir else None
-        self.ingestor = DataIngestor(data_dir=str(raw_data_dir))
         # The ids of a table as read, kept by what decides them (the bytes of its file and its declarations of the ids): see `_ids_of`. In memory only.
         self._ids_memo: dict[tuple, TableIds] = {}
-        # THE PER-SESSION MAPPING (S5, `.claude/design/session_register.md` section 5; D-0720): {recipe id: {table: SessionFile}}, the tables this view reads from the
-        # app's store (`app/modules/data_store.py`) instead of their usual place. Set by an upload (Data Import, after its check) and by a Restore (from the register of
-        # the session); a table that is not in it is read as before. One orchestrator is made per browser session (`app/src/server.py`), so each view reads its own
+        self._read_ok: set[tuple] = set()      # the files (by content and declarations) that were read in full without a content error
+        # THE PER-SESSION MAPPING (S5; W4a, D-1034): {recipe id: {table: SessionFile}}, the tables this view reads from a copy the app holds (in the session's own folder, or in the
+        # view's intake folder until the session exists; `app/modules/session_data.py`) instead of their usual place. Set by an upload (Data Import, after its check), by HOME's sync
+        # (the session's own copies) and by a Restore (from the register of the session); a table that is not in it is read as before. One orchestrator is made per browser session (`app/src/server.py`), so each view reads its own
         # session's data: two tabs on one recipe with different uploads do not disturb each other. In memory only: a new page reads the recipe's own data until a
         # session is restored.
         self._session_files: dict[str, dict[str, SessionFile]] = {}
+        # W4b (D-0966, D-0967, D-1022): the templates whose data this view reads ONLY from the session, named by hand (`session_only`, the data check of a chosen recipe gets the set
+        # of the view that asks), on top of the rule of `reads_only_session` (a template with an example-data file, in a view with sessions). `_example_declined`: the templates whose
+        # example data the user answered "Replace it" for in this view (the notice is not shown again until another template is chosen).
+        self.session_only: set[str] = set()
+        self._example_declined: set[str] = set()
+        self._new_session_chosen: set[str] = set()      # D-1058: the templates for which the user chose "Start a new session with data I choose" (see `choose_new_session`)
+        # the folder the paths of an example-data file are relative to: the project root (the app runs from it); a test or a script on data elsewhere names its own
+        self.example_base = Path(example_base) if example_base is not None else Path(".")
+        # W5 (D-0967, D-1022): where there are no sessions, the files a recipe is read from are those its example-data file lists, read again when the file changes
+        # ({recipe id: (the stat of the file, {table: ExampleEntry})}). In memory only.
+        self._example_memo: dict[str, tuple] = {}
+        # THE RUN ON THE SESSION'S COPY OF A TEMPLATE (W2, `app/modules/recipe_copy.py`; D-0954, D-0975): {recipe id: RecipeRun}, the flat copy this view runs for a recipe. Set by the
+        # opener at the first read, by HOME's sync when the view moves to another session, and by a Restore. One orchestrator per browser session: two tabs do not disturb each other.
+        self._recipe_runs: dict = {}
+
+    def recipe_file(self, data_analysis_recipe_id: str) -> Path:
+        """THE ONE function that says which recipe file this view runs: the run file of the session's flat copy of the template (W2). Every reader of the recipe (the tables, the keys,
+        the plots, the audit run and trial, the export, the opening, the id check, the data check) asks it; none builds the path itself (`app/tests/test_recipe_file_authority.py`
+        fails when one does). With no run yet the opener imports the template into the session (or finds the session's copy) first; it raises `recipe_copy.CopyError` when the
+        session's copy cannot be used (D-0960: never replaced by the template). Without an opener (no sessions in this context) the recipe file on disk."""
+        run = self._recipe_runs.get(data_analysis_recipe_id or "")
+        if run is None and self.copy_opener is not None and data_analysis_recipe_id:
+            run = self.copy_opener(self, data_analysis_recipe_id)
+            self._recipe_runs[data_analysis_recipe_id] = run
+        if run is not None:
+            return run.ensure()
+        return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+
+    def recipe_disk_file(self, data_analysis_recipe_id: str) -> Path:
+        """The TEMPLATE on disk, whatever the view runs: only for its import into a session (`recipe_copy.CopyOpener`)."""
+        return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+
+    def recipe_run(self, data_analysis_recipe_id: str | None):
+        """The `RecipeRun` of this view for a recipe (opened now when there is none yet and the view has an opener), or None in a context with no sessions. Raises
+        `recipe_copy.CopyError` when the session's copy cannot be used."""
+        if data_analysis_recipe_id and self.copy_opener is not None:
+            self.recipe_file(data_analysis_recipe_id)
+        return self._recipe_runs.get(data_analysis_recipe_id or "")
+
+    def run_path(self, data_analysis_recipe_id: str | None) -> str | None:
+        """The run file this view runs for a recipe as a string (what `Bootloader.data_status(recipe_path=)` takes), or None in a context with no sessions. Raises what `recipe_run` raises."""
+        run = self.recipe_run(data_analysis_recipe_id)
+        return str(run.ensure()) if run is not None else None
+
+    def set_recipe_run(self, data_analysis_recipe_id: str, run) -> None:
+        """Run the recipe on the flat copy `run`; None forgets the run (the next read opens the session's copy again)."""
+        if run is None:
+            self._recipe_runs.pop(data_analysis_recipe_id, None)
+        else:
+            self._recipe_runs[data_analysis_recipe_id] = run
+
+    def forget_runs_of(self, session_ids: set) -> list[str]:
+        """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten."""
+        gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
+        for rid in gone:
+            self._recipe_runs.pop(rid, None)
+        return gone
 
     def session_files(self, data_analysis_recipe_id: str | None) -> dict[str, SessionFile]:
-        """{table: SessionFile} this view reads from the store for a recipe (a copy: changing it changes nothing)."""
+        """{table: SessionFile} this view reads from a copy the app holds for a recipe (a copy of the dict: changing it changes nothing)."""
         return dict(self._session_files.get(data_analysis_recipe_id or "", {}))
 
-    def forget_copies(self, rels) -> list[str]:
-        """Drop from the mapping every table whose copy is one of `rels` (places in the store that were deleted with their session); returns the recipes whose
-        mapping changed. Such a table is read from its usual place again: the caller tells the user and refreshes the view."""
-        gone, changed = set(rels), []
+    def forget_copies_in(self, folders) -> list[str]:
+        """Drop from the mapping every table whose copy is inside one of `folders` (session folders that were deleted, W4a); returns the recipes whose mapping changed. Such a table is
+        read from its usual place again: the caller tells the user and refreshes the view."""
+        roots = [Path(f).resolve() for f in folders]
+        changed = []
         for recipe_id, files in list(self._session_files.items()):
-            kept = {table: f for table, f in files.items() if f.rel not in gone}
+            kept = {table: f for table, f in files.items() if not any(Path(f.path).resolve().is_relative_to(r) for r in roots)}
             if kept != files:
                 changed.append(recipe_id)
                 self.set_session_files(recipe_id, kept)
         return changed
 
+    def copy_paths_read(self) -> list[Path]:
+        """Every copy this view's mappings name (all recipes): what its intake folder must keep (`session_data.prune_intake`)."""
+        return [f.path for files in self._session_files.values() for f in files.values()]
+
     def set_session_files(self, data_analysis_recipe_id: str, files: dict[str, SessionFile] | None) -> None:
-        """Replace the whole mapping of a recipe (a Restore: the session's own data, nothing of the view before). Empty or None: the recipe is read from its usual places."""
+        """Replace the whole mapping of a recipe (a Restore: the session's own data, nothing of the view before). Empty or None: the recipe is read from its usual places.
+
+        W2: other data files can be another session (D-0999), so a change of the mapping forgets the run of the recipe: the next read opens the copy of the session of the data now read
+        (the same copy when only the metadata changed). A caller that sets the run itself (a Restore) sets it after the files. W4a: the same bytes read from another place (the intake copy
+        of an upload, then the session's own copy of it) are the same data: the run is kept."""
+        before = {t: f.sha256 for t, f in self._session_files.get(data_analysis_recipe_id, {}).items()}
+        if {t: f.sha256 for t, f in dict(files or {}).items()} != before:
+            self._recipe_runs.pop(data_analysis_recipe_id, None)
         if files:
             self._session_files[data_analysis_recipe_id] = dict(files)
         else:
             self._session_files.pop(data_analysis_recipe_id, None)
+
+    # ------------------------------------------------------------------
+    # W4b: the example data of a template (D-1022, D-0966, D-0967, D-0968)
+    # ------------------------------------------------------------------
+
+    def example_data_file(self, data_analysis_recipe_id: str) -> Path:
+        """The example-data file of a template, found by its id next to the template (`<id>.data.yaml`, D-1022). It may not exist."""
+        return example_data_file_of(self.recipe_disk_file(data_analysis_recipe_id))
+
+    def example_data_of(self, data_analysis_recipe_id: str, recipe: dict | None = None):
+        """What the example-data file of the template says (`utils.example_data.ExampleData`), read now; the tables of `recipe` (the template as imported, else the run of this view)
+        name the tables the file lists no file for and the ones the template does not have. Paths are relative to the project root, as a recipe's `source.path` is."""
+        if recipe is None:
+            try:
+                recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
+            except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
+                recipe = None
+        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, base=self.example_base)
+
+    def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
+        """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
+        and a recipe named in `session_only` (the data check of a chosen recipe). A table not in the per-session mapping then has NO file (`locate_dataset_file` gives None, the
+        read raises `NoSessionFile`): no path is read in its place. A recipe imported from a bundle reads what its bundle carried (`import_data_dir`)."""
+        if not data_analysis_recipe_id:
+            return False
+        if data_analysis_recipe_id in self.session_only:
+            return True
+        if self.import_data_dir(data_analysis_recipe_id) is not None:
+            return False
+        return self.copy_opener is not None
+
+    def example_offer(self, data_analysis_recipe_id: str | None) -> bool:
+        """True while this view must ASK before the first run on the example data of the template (D-0967): the template has an example-data file, this view reads it only from the
+        session, it holds no file of the template yet (an upload, a Restore or "Continue" ends the question) and the user did not answer "Replace it" for it. Reads no data file."""
+        # W6: a pipeline deployment never offers the example data: its data is the pipeline's, handed in with no question (PROVISIONAL, the builder's)
+        return (bool(data_analysis_recipe_id) and self.pipeline_data is None and data_analysis_recipe_id not in self._example_declined
+                and self.reads_only_session(data_analysis_recipe_id)
+                and self.copy_opener is not None and self.example_data_file(data_analysis_recipe_id).is_file() and not self._session_files.get(data_analysis_recipe_id))
+
+    def decline_example(self, data_analysis_recipe_id: str) -> None:
+        """"Replace it": this view does not offer the example data of the template again until another template is chosen (`forget_declined`). PROVISIONAL (the builder's)."""
+        self._example_declined.add(data_analysis_recipe_id)
+
+    def choose_new_session(self, data_analysis_recipe_id: str) -> None:
+        """D-1058: the user chose "Start a new session with data I choose" for this template: the list of its sessions is not shown again until another template is chosen (`forget_chosen`).
+        PROVISIONAL (the builder's): the choice is not saved."""
+        self._new_session_chosen.add(data_analysis_recipe_id)
+
+    def new_session_chosen(self, data_analysis_recipe_id: str | None) -> bool:
+        return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._new_session_chosen
+
+    def forget_chosen(self, keep: str | None = None) -> None:
+        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again."""
+        self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
+
+    def forget_declined(self, keep: str | None = None) -> None:
+        """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""
+        self._example_declined = {r for r in self._example_declined if r == keep}
+
+    # ------------------------------------------------------------------
+    # W6: the data a pipeline hands to the app (D-0974, D-0976, D-1007, D-1022)
+    # ------------------------------------------------------------------
+
+    def pipeline_data_of(self, data_analysis_recipe_id: str):
+        """What the pipeline's data file says for `data_analysis_recipe_id` (`utils.example_data.ExampleData`), read now, with the tables of the recipe this view runs (the session's
+        copy of the template). The same reader as the example data (D-0976: the same kind of file); paths relative to the project root (PROVISIONAL). Only in a pipeline
+        deployment (`pipeline_data` set)."""
+        try:
+            recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
+        except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
+            recipe = None
+        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file", none_offered="nothing is imported")
+
+    def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
+        """Why the pipeline's handoff of this recipe was refused in this view (plain sentences), or () when it was not (or not tried)."""
+        return self._pipeline_refused.get(data_analysis_recipe_id or "", ())
+
+    def set_pipeline_refusal(self, data_analysis_recipe_id: str, problems) -> bool:
+        """Record (or clear, with no problems) why the pipeline's handoff was refused; True when what is recorded changed (the caller refreshes the view then)."""
+        problems = tuple(problems or ())
+        if self._pipeline_refused.get(data_analysis_recipe_id, ()) == problems:
+            return False
+        if problems:
+            self._pipeline_refused[data_analysis_recipe_id] = problems
+        else:
+            self._pipeline_refused.pop(data_analysis_recipe_id, None)
+        return True
 
     def import_data_dir(self, data_analysis_recipe_id: str | None) -> Path | None:
         """The data folder of a recipe that was imported from a bundle, or None for any other recipe."""
@@ -241,54 +425,61 @@ class DataOrchestrator:
         folder = self.imports_dir / data_analysis_recipe_id / IMPORT_DATA_FOLDER
         return folder if folder.is_dir() else None
 
-    def locate_dataset_file(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict, *, session: bool = True) -> Path | None:
-        """The ONE place that decides which file holds a dataset; reading and hashing both use the answer.
+    def locate_dataset_file(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict) -> Path | None:
+        """The ONE place that decides which file holds a dataset; reading and hashing both use the answer. The recipe names no file (D-0967) and nothing looks for a
+        file by a path of the recipe or by the table id in a data folder (D-0968):
 
-        - a table of the per-session mapping (S5; `session` True, the default): the copy the app kept of the file uploaded for it (`data_hashed/`), whatever the
-          deployment and the recipe say; a copy that is gone raises `StoredFileMissing`, it is never replaced in silence by the recipe's own file;
-        - a recipe imported from a bundle: `<dataset id>.tsv|.parquet` in the folder of that import; the recipe's own
-          path and `raw_data` are never consulted (the data of an import is only what the bundle carried);
-        - `data_lookup: by_dataset_id` (production): `<dataset id>.tsv|.parquet` in `raw_data`, the recipe's path ignored;
-        - `data_lookup: data_analysis_recipe_paths` (development): the recipe's `source.path` when it names a file; a
-          schema without a path is found by id in `raw_data`.
-        Returns None when there is no such file; raises IngestionError when one id has both a .tsv and a .parquet. `session` False: the usual place only (the
-        recipe's place, what `file_place` names).
-        """
-        if session:
-            stored = self._session_files.get(data_analysis_recipe_id or "", {}).get(ds_id)
-            if stored is not None:
-                if not stored.path.is_file():
-                    raise StoredFileMissing(ds_id, stored)
-                return stored.path
+        - a table of the per-session mapping (S5): the copy the session holds (W4a: in its own folder); a copy that is gone raises `StoredFileMissing`, it is never
+          replaced in silence;
+        - a recipe this view reads only from the session (`reads_only_session`: every recipe of HOME): a table not in the mapping has no file (None);
+        - a recipe imported from a bundle: `<dataset id>.tsv|.parquet` in the folder of that import (the data of an import is only what the bundle carried);
+        - where there are no sessions (a script, a test of the engine, a Gallery example, BLUEPRINT's check): the file the example-data file of the recipe lists for the
+          table (`<recipe id>.data.yaml`, D-1022; W5, PROVISIONAL reading of D-0967: the example data is the data a template is tried on), else None.
+        `ds_schema` is not read for a place: it is kept so that every caller says which table of which recipe it means. Raises IngestionError when one id has
+        both a .tsv and a .parquet in the folder of an import."""
+        stored = self._session_files.get(data_analysis_recipe_id or "", {}).get(ds_id)
+        if stored is not None:
+            if not stored.path.is_file():
+                raise StoredFileMissing(ds_id, stored)
+            return stored.path
+        if self.reads_only_session(data_analysis_recipe_id):
+            return None      # W4b, W5 (D-0968): no hidden fallback on a path; the table waits for its file (D-0764, D-0970)
         imported = self.import_data_dir(data_analysis_recipe_id)
         if imported is not None:
             return find_dataset_file(imported, ds_id)
-        declared = self._declared_path(ds_schema)
-        if declared is not None:
-            return declared if declared.exists() else None
-        return find_dataset_file(self.raw_data_dir, ds_id)
+        entry = self._example_entries(data_analysis_recipe_id).get(ds_id)
+        return entry.path if entry is not None and entry.usable else None
 
-    def _declared_path(self, ds_schema: dict) -> Path | None:
-        """The `source.path` of a schema when the lookup follows the recipe's path (development), else None."""
-        source = ds_schema.get("source") or {}
-        if not self.discover_by_dataset_id and source.get("type") in ("local_tsv", "local_parquet") and source.get("path"):
-            return Path(source["path"])
-        return None
+    def _example_entries(self, data_analysis_recipe_id: str | None) -> dict:
+        """{table: ExampleEntry} of the example-data file of a recipe (read with no list of tables: every listed table), kept while the file keeps its size and
+        modification time. Empty when there is no such file or it cannot be used."""
+        if not data_analysis_recipe_id:
+            return {}
+        file = self.example_data_file(data_analysis_recipe_id)
+        try:
+            stat = file.stat()
+            signature = (stat.st_size, stat.st_mtime_ns, str(Path(self.example_base).resolve()))
+        except OSError:
+            return {}
+        held = self._example_memo.get(data_analysis_recipe_id)
+        if held is not None and held[0] == signature:
+            return held[1]
+        entries = read_example_data(file, data_analysis_recipe_id, None, base=self.example_base).entries
+        self._example_memo[data_analysis_recipe_id] = (signature, entries)
+        return entries
 
-    def file_place(self, data_analysis_recipe_id: str | None, ds_id: str, ds_schema: dict) -> Path | None:
-        """The usual place of the file of a dataset: the file there, or where it is expected when there is none (the data check tells a missing file from a
-        wrong one by it; Data Import reads from it the format of the table and which tables share one file). The per-session mapping is NOT consulted: this
-        is the recipe's place, never a copy in the store. Nothing is ever written here (S5: an upload is kept in the store, D-0720).
-
-        The file `locate_dataset_file` names when there is one; else the recipe's `source.path` (development lookup); else `<dataset id>.tsv` in
-        `raw_data`. None for a recipe imported from a bundle: the data of an import is only what its bundle carried (see `_read_source`).
-        Raises IngestionError when one id has both a .tsv and a .parquet."""
-        if self.import_data_dir(data_analysis_recipe_id) is not None:
-            return None
-        located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema, session=False)
-        if located is not None:
-            return located
-        return self._declared_path(ds_schema) or Path(self.raw_data_dir) / f"{ds_id}.tsv"
+    def no_file_reason(self, data_analysis_recipe_id: str | None, ds_id: str) -> str:
+        """Why a table of a recipe read where there are no sessions has no file (the sentence of `NoDataFile`)."""
+        file = self.example_data_file(data_analysis_recipe_id) if data_analysis_recipe_id else None
+        if file is None or not file.is_file():
+            return f"there is no example-data file {file.name if file else '(no recipe id)'} next to the recipe, and the recipe names no data file"
+        read = read_example_data(file, data_analysis_recipe_id, None, base=self.example_base)
+        if read.problems and not read.entries:
+            return read.problems[0]
+        entry = read.entries.get(ds_id)
+        if entry is None:
+            return f"the example-data file {file.name} lists no file for it"
+        return f"in the example-data file {file.name}, {entry.problem}"
 
     def compute_data_analysis_recipe_keys(self, data_analysis_recipe_id: str,
                                           loaded: LoadedDataAnalysisRecipe | None = None) -> DataAnalysisRecipeKeys:
@@ -298,7 +489,7 @@ class DataOrchestrator:
         and pass it to materialize_tier1(). `loaded` is the recipe a build reads: the key is then made from that very
         object, not from a second reading of the files.
         """
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         if not data_analysis_recipe_path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {data_analysis_recipe_path}")
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
@@ -313,7 +504,7 @@ class DataOrchestrator:
         reads (`TableKeyParts.datasets`, ADR-101), so a file the table does not read cannot change the key: it is not read. A table whose key is the coarse
         fail-safe form (every file) reads every file. Raises what `compute_data_analysis_recipe_keys` raises (the recipe cannot be read, the file is gone)
         and `KeyError` when the recipe has no such plot."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if not path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {path}")
         loaded = load_data_analysis_recipe(path)
@@ -339,23 +530,43 @@ class DataOrchestrator:
         """A source table as the ingestion reads it from its file: the file `locate_dataset_file` names, with the declared types, `strip` and `null_values` the
         ingestion applies, and nothing else (no completion, no recipe step)."""
         located = self.locate_dataset_file(recipe_id, ds_id, ds_schema)
-        if located is not None:
-            kind = "local_parquet" if located.suffix == ".parquet" else "local_tsv"
-            ds_schema = {**ds_schema, "source": {"type": kind, "path": str(located)}}
-        elif self.import_data_dir(recipe_id) is not None:
-            # WHY: without this the ingestor would look in raw_data and read another dataset of the same id.
-            raise IngestionError(
-                f"Dataset '{ds_id}' has no file in the data folder of the import of '{recipe_id}': "
-                f"{self.import_data_dir(recipe_id)}.",
-                tip=f"Expected {ds_id}.tsv or {ds_id}.parquet there. Import the bundle again; the data of an import is only what its bundle carried.")
-        elif self.discover_by_dataset_id:
-            # Production path: ignore data analysis recipe source.path, discover by schema ID name in
-            # raw_data_dir (mirrors Galaxy/IRIDA connector); no file gives the ingestor's own error.
-            ds_schema = {k: v for k, v in ds_schema.items() if k != "source"}
+        if located is None:
+            if self.reads_only_session(recipe_id):
+                raise NoSessionFile(ds_id)      # W4b, W5 (D-0968): no path is read in place of a session's file
+            if self.import_data_dir(recipe_id) is not None:
+                raise IngestionError(
+                    f"Dataset '{ds_id}' has no file in the data folder of the import of '{recipe_id}': "
+                    f"{self.import_data_dir(recipe_id)}.",
+                    tip=f"Expected {ds_id}.tsv or {ds_id}.parquet there. Import the bundle again; the data of an import is only what its bundle carried.")
+            raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
         # The declared types, `strip` and `null_values` are applied by the ingestion itself; a value that does not
         # fit its declared type fails there and names the column and the values.
-        lf, _ = self.ingestor.ingest(ds_id, ds_schema)
+        try:
+            lf = ingest(located, ds_id, ds_schema)
+        except IngestionError as error:
+            # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
+            shown = user_file_name(self._session_files.get(recipe_id or ""), ds_id, located)      # the name the user knows, never the hash name of the copy
+            if shown in error.message or located.name in error.message:
+                raise
+            raise IngestionError(f"{error.message} (file: {shown})", tip=error.tip, pipeline_error=error.pipeline_error) from error
+        self._validate_content(lf, ds_id, ds_schema, located, shown_name=user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
         return lf, ds_schema
+
+    def _validate_content(self, lf: pl.LazyFrame, ds_id: str, ds_schema: dict, file: Path, shown_name: str | None = None) -> None:
+        """Read the file once in full, so that a damaged file raises IngestionError (naming the table and the file, with a tip) HERE, at the read, and not as a raw
+        Polars error at the first `.collect()` of the lazy frame (ADR-034). The result is kept for the same bytes and the same declarations, so a file is read in full
+        once, not once per reader. A file that changes after this check and before a later collect is outside what this can promise; the later collect then fails
+        with the engine's own error, which the build turns into a plain one (`_explain_table_failure`)."""
+        try:
+            key = (str(file), hashlib.sha256(Path(file).read_bytes()).hexdigest(),
+                   canonical_hash({k: v for k, v in ds_schema.items() if k not in ("tier1", "tier2", "tier3", "completion")}))
+        except (OSError, TypeError, ValueError):
+            key = None      # nothing to key on: the file is read in full every time
+        if key is not None and key in self._read_ok:
+            return
+        validate_read(lf, ds_id, shown_name or Path(file).name, path=Path(file))
+        if key is not None:
+            self._read_ok.add(key)
 
     def duplicate_ids_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> list:
         """The entity ids that appear on more than one line of a table as it is read from its file (`utils.id_completion.duplicate_ids`: strip, missing-value
@@ -419,6 +630,16 @@ class DataOrchestrator:
         own_ids = next(t.ids for t in read if t.table == mine.table)
         return complete_table(lf, mine, union_of(read), own_ids)
 
+    def ids_as_read(self, recipe_id: str, skip: tuple[str, ...] = ()) -> tuple[list[Participant], dict[str, TableIds]]:
+        """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read
+        from it (S7, D-0985: the ids of the main tables and of the metadata). ([], {}) when no table takes part. `skip`: tables not read (a metadata the view has no file for, D-1019).
+        Raises what the read raises (it names the table)."""
+        recipe = load_data_analysis_recipe(self.recipe_file(recipe_id)).raw
+        parts = participants(recipe)
+        if not parts:
+            return [], {}
+        return parts, {t.table: t for t in self._read_ids(recipe_id, recipe, [p for p in parts if p.table not in skip])}
+
     def id_report(self, recipe_id: str | None, recipe: dict) -> IdReport | None:
         """The three checks of the ids of a recipe (D-0581, D-0590): the tables as read, then the same tables as the build reads them (after the completion).
         None when no table takes part. Warnings only: nothing here refuses a recipe. Reads every table that takes part, twice."""
@@ -464,8 +685,8 @@ class DataOrchestrator:
         D-0310). The same file read as the tier-1 build (`_read_plain`), WITHOUT the completion of the ids: the Source view shows the file as read, and the
         lines the completion adds are seen from tier 1 on (PROVISIONAL: her words D-0602 and D-0603 do not say what the Source view shows).
 
-        What is true: the CALL reads the file once to validate it, as the tier-1 build does (a missing file, an empty file, a missing declared
-        column or a value that does not fit its type raise here, not at `.collect()`); the returned frame is a lazy scan of the file, so the
+        What is true: the CALL reads the file in full once (kept for the same bytes and declarations, `_validate_content`), as the tier-1 build does (a missing file, an empty file, a
+        missing declared column, a row too long, a quote never closed, a byte that is not UTF-8 or a value that does not fit its type raise here as IngestionError, not as a raw Polars error at `.collect()`); the returned frame is a lazy scan of the file, so the
         rows are read again when it is collected. Nothing is written to disk and no key is touched. It is not free: it costs one read of the file.
         `loaded` is a pinned recipe (an audit copy), as in `materialize_tier1`: the table is then the one of the pinned text, and the recipe
         file need not exist. It goes through the same guard as the builds (`refuse_audit_steps_outside_an_audit`): an audit copy that is not the original
@@ -474,7 +695,7 @@ class DataOrchestrator:
         Raises FileNotFoundError for a recipe that has no file (and none handed in), DataAnalysisRecipeError for a table id the recipe does not
         name, and IngestionError ("Source table 'X' could not be read: ...") when the file cannot be read; it is the kind of error the tier-1 build
         gives. IngestionError has no subclass today, so the re-raise loses none; the ingestion's PipelineError is carried over."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if loaded is None and not path.exists():
             raise FileNotFoundError(f"Data analysis recipe not found: {path}")
         loaded = loaded or load_data_analysis_recipe(path)
@@ -626,7 +847,7 @@ class DataOrchestrator:
         what changed while it was built or None). `pinned`: `loaded` was handed in by the caller and is the recipe of the build (see `materialize_tier1`)."""
         import time
         _t_start = time.perf_counter()
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         if not data_analysis_recipe_path.exists():
             raise FileNotFoundError(
                 f"Data analysis recipe not found: {data_analysis_recipe_path}")
@@ -648,7 +869,8 @@ class DataOrchestrator:
         # Cheap validity check before any ingestion: the stored key must match the current one.
         # The key is read from the very file that is then scanned (a rename between the two would pair a key with the
         # content of another file).
-        stored = read_anchor_if_key(output_path, TIER1_KEY_META, keys.tier1_key_of(collection_id))
+        # W5 (D-0970): a table a source of which has no file yet has no key: nothing can be served, and the read below names the table and why it has no file
+        stored = None if collection_id in keys.without_file else read_anchor_if_key(output_path, TIER1_KEY_META, keys.tier1_key_of(collection_id))
         if stored is not None:
             print(f"[Orchestrator] ✅ Tier 1 anchor '{collection_id}' is valid (key match) → {output_path}")
             return stored, keys.tier1_key_of(collection_id), None, None
@@ -666,8 +888,6 @@ class DataOrchestrator:
         # The key of what this build reads: the recipe object loaded above and the data files as they are now. `keys` may
         # be older than both (a view computes them once).
         built_from = built_from or self.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=loaded)
-        built_key = built_from.tier1_key_of(collection_id)
-        stored_key = {TIER1_KEY_META: built_key, CACHE_VERSION_META: ENGINE_CACHE_VERSION}
         verdict: list[InputsChanged] = []
 
         def unchanged() -> bool:
@@ -710,6 +930,8 @@ class DataOrchestrator:
                 f"Dataset '{ds}' could not be loaded for '{collection_id}'{others}: {error}",
                 tip=getattr(error, "tip", None) or "Check the file and the input_fields of this dataset in the data analysis recipe.",
             )
+        built_key = built_from.tier1_key_of(collection_id)      # after the reads: a table with no file has no key, and the read above named why
+        stored_key = {TIER1_KEY_META: built_key, CACHE_VERSION_META: ENGINE_CACHE_VERSION}
 
         # Path A: bare data_schema / additional_dataset / metadata_schema
         # (e.g. a plot's target_dataset points directly to a source schema). Its T1 is stored here; its own tier-2
@@ -784,7 +1006,7 @@ class DataOrchestrator:
                            ) -> tuple[pl.LazyFrame, str, InputsChanged | None]:
         """(the table, the key that table carries, what changed while it was built or None). The key is that of the files the table was built
         from, which can differ from `keys` (STALE-KEY-STORE-1): the Tier 3 table of a plot is keyed from it."""
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         pinned = loaded is not None
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
@@ -880,7 +1102,7 @@ class DataOrchestrator:
         when it is not next to its Tier 1 table (see `materialize_tier2`). A recipe that is handed in has its Tier 3 table computed and stored nowhere (PROVISIONAL, see
         the comment below); without them the table is stored.
         """
-        data_analysis_recipe_path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        data_analysis_recipe_path = self.recipe_file(data_analysis_recipe_id)
         handed = loaded
         loaded = loaded or load_data_analysis_recipe(data_analysis_recipe_path)
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
@@ -955,9 +1177,19 @@ class DataOrchestrator:
             self.tell_inputs_changed(verdict[0], on_inputs_changed)
         return table
 
+    def source_files_of_raw(self, data_analysis_recipe_id: str, recipe: dict) -> dict[str, Path]:
+        """`get_source_files` for a recipe dictionary given (the template being imported into a session, `recipe_copy.CopyOpener`): the same lookup (`locate_dataset_file`, the
+        per-session mapping included), without asking `recipe_file`."""
+        result: dict[str, Path] = {}
+        for ds_id, ds_schema in self._schemas_of(recipe).items():
+            located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema)
+            if located is not None:
+                result[ds_id] = located
+        return result
+
     def dataset_schemas(self, data_analysis_recipe_id: str) -> dict[str, Any]:
         """{dataset_id: schema} of every dataset a recipe names (data schemas, metadata, additional datasets)."""
-        path = self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+        path = self.recipe_file(data_analysis_recipe_id)
         if not path.exists():
             return {}
         return self._schemas_of(load_data_analysis_recipe(path).raw)

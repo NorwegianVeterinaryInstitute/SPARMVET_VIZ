@@ -9,7 +9,7 @@ Decisions of Eve (`recipe_format_spec.md` DEC27, DEC28):
     and `-` become null in every text column) goes. `NA` is Namibia, `-` can be a value.
   - NaN is not null: an unlisted `NaN` in a Float64 field is read as a NaN.
 
-State: built (`ingestion.declared`, `DataIngestor.ingest_declared`, W5). Until the migration (run A) switches the
+State: built (`ingestion.declared`, `ingest`, W5). Until the migration (run A) switches the
 engine to it, `ingest` keeps serving the old recipes; the switch renames `ingest_declared` to `ingest`. The key
 names follow spec 7.3 and 7.4.
 
@@ -21,15 +21,15 @@ import math
 import polars as pl
 import pytest
 
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest as ingest_declared
 from utils.errors import IngestionError
 
 def ingest(tmp_path, text, fields, **schema_keys):
     """Write `text` as a TSV, ingest it with the given fields and schema-level keys, return the DataFrame."""
     f = tmp_path / "S.tsv"
     f.write_text(text)
-    schema = {"source": {"type": "local_tsv", "path": str(f)}, "input_fields": fields, **schema_keys}
-    lf, _ = DataIngestor(str(tmp_path)).ingest("S", schema)
+    schema = {"source": {"type": "local_tsv"}, "input_fields": fields, **schema_keys}
+    lf = ingest_declared(f, "S", schema)
     return lf.collect()
 
 

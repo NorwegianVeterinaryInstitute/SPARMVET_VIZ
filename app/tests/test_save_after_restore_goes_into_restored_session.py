@@ -23,7 +23,7 @@ def _seed(sm, tmp_path, name, steps=None):
     f = tmp_path / f"{name}.tsv"
     f.write_text(f"a\tb\n{name}\t2\n")
     files = {"t": {"path": str(f), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}}
-    return seed_register(sm, "r1", "sha", files, label=name, steps=steps)
+    return seed_register(sm, "r1", files, label=name, steps=steps)
 
 
 def _latest(sm, session_id):

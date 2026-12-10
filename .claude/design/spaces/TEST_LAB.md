@@ -39,7 +39,7 @@ Primary audiences:
 
 **Composite / secondary keys:** BLUEPRINT's Join Designer already supports composite keys (`"on": ["col1", "col2"]` or asymmetric `left_on` / `right_on`). TEST_LAB's ID Reconciliation Engine handles **single-key matching only** — composite key scenarios are defined directly in BLUEPRINT's Join Designer after boilerplate generation.
 
-**Boilerplate output format:** The boilerplate is a **ZIP archive** following the basename mirroring standard (`rules_data_analysis_recipe_structure.md §1`). Contents: a master YAML with `!include` tags + subdirectory fragments (`input_fields/`, `wrangling/`, `assembly/`). Structure is identical to the reference data analysis recipe `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml`. Single flat YAML is not used for data analysis recipes that include join steps.
+**Boilerplate output format:** The boilerplate is a **ZIP archive** following the basename mirroring standard (`rules_data_analysis_recipe_structure.md §1`). Contents: a master YAML with `!include` tags + subdirectory fragments (`input_fields/`, `wrangling/`, `assembly/`). Structure is identical to the reference data analysis recipe `testing/recipes/1_test_data_ST22_dummy.yaml`. Single flat YAML is not used for data analysis recipes that include join steps.
 
 ### Anonymisation (PROCESS 1: Real Data → Reversible Mapping)
 

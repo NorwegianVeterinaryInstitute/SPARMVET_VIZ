@@ -20,6 +20,8 @@ Mutation index (each seen failing): MUTATION H1 the effect does not call `reject
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_handler.py -q
 """
+import os
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -73,7 +75,7 @@ class FakeProgress:
 class Opening:
     """The effect of `opening_handlers.define_server` over a staged world, with fakes for what is the screen's."""
 
-    def __init__(self, world, monkeypatch, *, available=("tiny",), workspace="Home", proven=None, state=None, bootloader=None, drawn=None, id_run_state=None):
+    def __init__(self, world, monkeypatch, *, available=("tiny",), workspace="Home", proven=None, state=None, bootloader=None, drawn=None, id_run_state=None, home_state=None):
         FakeProgress.instances = []
         self.world, self.notes, self.drawn = world, [], drawn if drawn is not None else []
         monkeypatch.setattr(handlers.ui, "Progress", FakeProgress)
@@ -108,11 +110,15 @@ class Opening:
         define_server(mock.MagicMock(), mock.MagicMock(), self.session, bootloader=self.bootloader, orchestrator=world.orch, viz_factory=self.factory,
                       safe_input=lambda i, k, d: self.inputs.get(k, d), view_keys=view_keys, recipe_gate_version=self.gate_version,
                       opening_state=self.state, notify=lambda text, type="message", duration=5: self.notes.append((type, text)), proven=self.proven,
-                      id_run_state=id_run_state)
+                      id_run_state=id_run_state, home_state=home_state)
 
     def run(self):
         with reactive.isolate():
             self.effects["_open_recipe"]()
+
+    def write_id_log(self) -> None:
+        with reactive.isolate():
+            self.effects["_write_id_log"]()
 
     def current(self) -> dict:
         with reactive.isolate():
@@ -140,7 +146,7 @@ def test_the_first_opening_builds_draws_and_shows_a_progress_line_that_moves_and
     written = stores_during(opening.run)
     assert written == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
     assert opening.drawn == ["p_steps", "p_plain"]
-    assert opening.current()["status"] == "ready" and opening.notes == []
+    assert opening.current()["status"] == "ready" and opening.notes == [("message", handlers.loaded_text("tiny"))], "the toast 'plots are ready' comes AFTER the opening, once"
     (bar,) = FakeProgress.instances
     assert bar.messages[0] == "Opening 'tiny': tables 0 of 3, plots 0 of 2"
     assert bar.messages[-1] == "Opening 'tiny': tables 3 of 3, plots 2 of 2"
@@ -233,25 +239,31 @@ def gate(tmp_path, monkeypatch):
     monkeypatch.chdir(REPO)
     root = tmp_path / "dep"
     locations = {}
-    for key in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
         (root / key).mkdir(parents=True, exist_ok=True)
         locations[key] = str(root / key)
     (tmp_path / "dep.yaml").write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",
-                                                       "locations": locations, "data_lookup": "by_dataset_id", "branding": {"contact": "lab@example.org"}}))
+                                                       "locations": locations, "branding": {"contact": "lab@example.org"}}))
     from app.tests.tiny_recipe import tiny_recipe, write_tiny
-    data = root / "raw_data" / "A.tsv"
+    # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the project
+    # root and may not leave it, PA01); tmpAI is git-ignored scratch, removed after the test
+    scratch = REPO / "tmpAI" / "opening_handler_tests" / tmp_path.name
+    scratch.mkdir(parents=True, exist_ok=True)
+    data = scratch / "A.tsv"
     data.write_text("a\nx\ny\nx\n")
-    recipe = tiny_recipe("tiny")   # its path stays the one of the repository (the checker refuses an absolute path, PA01); `data_lookup: by_dataset_id` reads `A.tsv` of raw_data
+    recipe = tiny_recipe("tiny")
     folder = root / "data_analysis_recipes"
-    path = write_tiny(folder, recipe)
+    data_path = "./" + os.path.relpath(data, REPO)
+    path = write_tiny(folder, recipe, data_path=data_path)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(tmp_path / "dep.yaml"))
     boot = Bootloader()
 
     def set_plot_column(column):
         recipe["analysis_groups"]["g"]["plots"]["p"]["mapping"] = {"x": column}
-        write_tiny(folder, recipe)
+        write_tiny(folder, recipe, data_path=data_path)
 
-    return SimpleNamespace(boot=boot, folder=folder, data=data, path=path, set_plot_column=set_plot_column, root=root)
+    yield SimpleNamespace(boot=boot, folder=folder, data=data, path=path, set_plot_column=set_plot_column, root=root)
+    shutil.rmtree(scratch, ignore_errors=True)
 
 
 def real_opening(gate_world, tmp_path, monkeypatch):
@@ -263,7 +275,7 @@ def real_opening(gate_world, tmp_path, monkeypatch):
     monkeypatch.setattr(handlers.ui, "remove_ui", lambda *a, **kw: None)
     effects = {}
     monkeypatch.setattr(reactive, "Effect", lambda fn: effects.setdefault(fn.__name__, fn) and fn)
-    orchestrator = DataOrchestrator(gate_world.folder, gate_world.root / "raw_data", data_lookup="by_dataset_id")
+    orchestrator = DataOrchestrator(gate_world.folder)
     notes, state, version, shown = [], reactive.Value({}), reactive.Value(0), reactive.Value(None)
     define_server(mock.MagicMock(), mock.MagicMock(), mock.MagicMock(), bootloader=gate_world.boot, orchestrator=orchestrator, viz_factory=PlotEngines(),
                   safe_input=lambda i, k, d: {"sidebar_nav": "Home", "data_analysis_recipe_id": "tiny"}.get(k, d),
@@ -284,7 +296,7 @@ def test_a_recipe_whose_plots_all_draw_opens_and_stays_available(gate, tmp_path,
     run, notes = real_opening(gate, tmp_path, monkeypatch)
     state, version = run()
     assert state["status"] == "ready" and "tiny" in gate.boot.available_data_analysis_recipes and not gate.boot.rejected_data_analysis_recipes
-    assert version == 0 and notes == []
+    assert version == 0 and notes == [("message", handlers.loaded_text("tiny"))]
 
 
 def test_a_recipe_with_a_plot_that_cannot_be_drawn_stays_listed_and_the_report_names_the_plot_and_the_reason(gate, tmp_path, monkeypatch):
@@ -377,3 +389,52 @@ def test_no_cover_when_the_opening_is_already_done_or_not_for_this_workspace(tmp
     other = Opening(Tier3World(tmp_path / "other"), monkeypatch, workspace="Blueprint Architect")
     other.run()
     assert other.ui_calls == []
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Demo walk 2026-12-05, findings 1 and 4: the notice of the problems is on the page, and "plots are ready" is told only when they are
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def test_a_recipe_that_opened_with_problems_is_never_told_to_be_ready(gate, tmp_path, monkeypatch):
+    """Finding 1. The toast "loaded - plots are ready" fired on the choice of the recipe, before anything was built, and stood beside a recipe that opened with problems.
+    It is told after the opening and only when nothing was found. MUTATION N1: the toast is told on the choice again (or after a opening with problems) -> this fails."""
+    gate.set_plot_column("no_such_column")
+    gate.boot.recheck_changed_data_analysis_recipes()
+    run, notes = real_opening(gate, tmp_path, monkeypatch)
+    state, _ = run()
+    assert state["status"] == "problems" and state["recipe_id"] == "tiny"
+    assert not any("plots are ready" in text for _, text in notes), notes
+    assert any(kind == "error" and "problem of the data file" in text for kind, text in notes), "the toast of the problem stays (30 s) beside the notice on the page"
+
+
+def test_the_loaded_toast_is_not_told_on_the_choice_of_the_recipe():
+    """Finding 4: the toast is not an effect on the choice of the recipe any more: nothing was built then (the example-data question was not answered yet)."""
+    source = (REPO / "app/handlers/home_theater.py").read_text()
+    assert "plots are ready" not in source and "_notify_data_analysis_recipe_loaded" not in source
+
+
+def test_the_notice_of_the_problems_names_each_problem_and_says_it_may_be_the_data():
+    from app.handlers.opening_handlers import opening_problems_view
+    state = {"status": "problems", "recipe_id": "tiny", "problems": ["The plot 'p' cannot be drawn: unable to find column \"L5O\"", "The table 'T' failed."]}
+    html = str(opening_problems_view(state, "tiny"))
+    assert 'id="home_opening_problems"' in html and "opened with 2 problem(s)" in html
+    assert "unable to find column" in html and "The table 'T' failed." in html
+    assert "problem of the data file and not of the recipe" in html and "its own error in its place" in html
+
+
+def test_the_notice_is_empty_when_nothing_was_found_or_for_another_recipe_or_none_chosen():
+    from app.handlers.opening_handlers import opening_problems_view
+    problems = {"status": "problems", "recipe_id": "tiny", "problems": ["x"]}
+    for state, recipe in (({"status": "ready", "recipe_id": "tiny", "problems": []}, "tiny"), ({}, "tiny"), (problems, "other"), (problems, None),
+                          ({"status": "error", "recipe_id": "tiny", "problems": ["x"]}, "tiny")):
+        assert "home_opening_problems" not in str(opening_problems_view(state, recipe)), (state, recipe)
+
+
+def test_every_problem_is_listed_in_a_scrolling_box_and_a_long_one_is_cut():
+    from app.handlers.opening_handlers import opening_problems_view
+    state = {"status": "problems", "recipe_id": "tiny", "problems": [f"problem number {i}" for i in range(9)] + ["z" * 3000]}
+    html = str(opening_problems_view(state, "tiny"))
+    assert "opened with 10 problem(s)" in html and all(f"problem number {i}" in html for i in range(9)), "none is left out: the page is the only place that lists them all"
+    assert "overflow-y: auto" in html and "max-height" in html
+    assert html.count("z") < 1200, "a long one is cut"

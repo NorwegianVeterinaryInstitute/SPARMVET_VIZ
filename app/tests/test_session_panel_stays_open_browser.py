@@ -42,7 +42,7 @@ def _seed(tmp_path):
     data = tmp_path / f"{LABEL}.tsv"
     data.write_text("a\tb\n1\t2\n")
     msig = SessionManager.compute_data_analysis_recipe_sha256(recipe)
-    key = manager.ensure_register(LABEL, msig, {"d": {"path": str(data), "sha256": SessionManager.compute_data_batch_hash({"d": data})}})["session_id"]
+    key = manager.ensure_register(LABEL, {"d": {"path": str(data), "sha256": SessionManager.compute_data_batch_hash({"d": data})}})["session_id"]
     return manager, key
 
 
@@ -54,6 +54,12 @@ def _open_group(page: Page) -> None:
     page.locator("#nav_accordion").get_by_text("Session Management").first.click()
     _wait_shiny(page)
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
+    # The panel is drawn again once, when HOME has found or made the session of the open recipe (`home_state["session_id"]` goes from "" to its id): the
+    # button "Export Active Session" appears with it. That is a change of what the panel shows, not a state write that must keep the group open, and a
+    # group opened just before it is closed by it (the failure at line 60 of the full run of 2026-12-02, which passed alone). The test waits for the
+    # button, which is the page's own sign that the panel shows the settled session, before it opens the group.
+    page.wait_for_selector("#session_export_active", timeout=60_000)
+    _wait_shiny(page, 60_000)
     page.locator("#session_groups_accordion").get_by_text(f"📁 {LABEL}", exact=False).first.click()
     _wait_shiny(page)
     _wait_session_groups_open(page, LABEL)

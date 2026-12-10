@@ -10,8 +10,9 @@ files, the registries or the disk. What it cannot know it is given:
   D-0238) let it refuse a step or a layer written in a block of another engine (EN02); without them `coverage` lacks `engines`;
 - `graph`: an object with `columns_of(dataset_id)` (the columns of a table after its tier 1), for the checks of columns
   per node (J08, X7); without it they are not run;
-- `roots` and `base`: the folders a development path may lie in, and the folder its path is relative to, the project
-  root (PA02); `bundle_dir`: the folder of a gallery example, for its companion files (GP05).
+- `bundle_dir`: the folder of a gallery example, for its companion files (GP05).
+A recipe names no data file (W5, D-0967): a `source.path` is refused (S05); the data files of a template are named in its example-data file
+(`utils.example_data`, D-1022), where the path checks PA01 and PA02 apply.
 The caller reads `result.coverage` and asserts it when it must have every check (HOME's load gate does).
 
 Every problem has a permanent code (the catalogue of spec section 11), a severity (E error, A advice), a path in the
@@ -19,7 +20,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
 # provides: function:check_recipe, function:spec, function:plot_keys, class:Problem, class:Result
-# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_paths.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
+# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
 # consumed_by: libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
@@ -44,7 +45,6 @@ from utils.formula_check import formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import id_completion, join_keys, key_drop
 from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
-from utils.recipe_paths import containment_problems, shape_problems
 from utils.ui_schema import STEP_KEYS, step_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
@@ -156,7 +156,7 @@ class Result:
 
 
 class _Check:
-    def __init__(self, raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans=None, home_gate=False) -> None:
+    def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, plans=None, home_gate=False) -> None:
         self.raw = raw
         self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
         self.plans = plans   # the engine's plan book of the recipe without its audit steps, for AU04 (None: the names the recipe declares)
@@ -164,8 +164,6 @@ class _Check:
         self.file_stem = file_stem
         self.catalogs = catalogs
         self.graph = graph
-        self.roots = roots
-        self.base = base
         self.bundle_dir = bundle_dir
         self.result = Result(coverage={"structure"})
         self.spec = spec()
@@ -448,29 +446,20 @@ class _Check:
 
     def source(self, source: Any, path: str, present: bool) -> None:
         if not present:
-            self.add("S05", path, "the schema has no source", "write source: {type: local_tsv, path: ...}")
+            self.add("S05", path, "the schema has no source", "write source: {type: local_tsv}")
             return
         if not isinstance(source, dict):
-            self.add("S05", path, "source is not a mapping", "write {type: local_tsv, path: ...}")
+            self.add("S05", path, "source is not a mapping", "write source: {type: local_tsv}")
             return
-        self.unknown_keys("source", source, path, "S05")
+        if "path" in source:
+            # W5 (D-0967, D-1022): a recipe holds no data path; the data files of a template are named in its example-data file. PROVISIONAL words.
+            self.add("S05", f"{path}.path", "a recipe names no data file: the source holds only the type (how the file is read)",
+                     "delete source.path and name the file in the example-data file of the template (<template id>.data.yaml, next to it), "
+                     "or provide it in a session (Data Import)")
+        self.unknown_keys("source", {k: v for k, v in source.items() if k != "path"}, path, "S05")
         types = self.spec["elements"]["source"]["types"]
         if source.get("type") not in types:
             self.add("S05", f"{path}.type", f"source type {source.get('type')!r} is not built", "write one of " + ", ".join(types))
-        if not source.get("path"):
-            self.add("S05", f"{path}.path", "source.path is missing", "write a path relative to the project root")
-        else:
-            self.dev_path(source["path"], f"{path}.path")
-
-    def dev_path(self, value: Any, path: str) -> None:
-        shape = shape_problems(value)
-        for message in shape:
-            what, _, fix = message.partition(" Fix: ") if " Fix: " in message else message.partition(". Fix: ")
-            self.add("PA01", path, what.rstrip("."), fix)
-        if not shape and self.roots is not None:
-            for message in containment_problems(value, self.roots, base=self.base or "."):
-                what, _, fix = message.partition(". Fix: ")
-                self.add("PA02", path, what, fix)
 
     def entity_key_type(self, definition: Any, path: str, table: str, slug: str) -> None:
         """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never a number.
@@ -1356,6 +1345,13 @@ class _Check:
             self.add("GP01", "analysis_groups", "a gallery example has exactly one group and one plot", "keep one group with one plot")
         if isinstance(raw.get("info"), dict) and "audit_of" in raw["info"]:
             self.add("GP07", "info.audit_of", "a gallery example is never an audit recipe, so it may not carry info.audit_of (PROVISIONAL words)", "remove info.audit_of")
+        info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+        for key in gallery["required_info"]:
+            value = info.get(key)
+            # a date written without quotes is read by YAML as a date, not as text: it counts
+            if not (value.strip() if isinstance(value, str) else value):
+                self.add("GP08", f"info.{key}", f"a gallery example needs info.{key} (PROVISIONAL words): the Gallery shows it so that a user can find who to contact",
+                         f"write info.{key}")
         if self.file_stem is not None and raw.get("id") != self.file_stem:
             self.add("GP04", "id", f"the id must equal the example's folder name {self.file_stem!r}", f"write id: {self.file_stem}")
         for plot in plots:
@@ -1371,14 +1367,6 @@ class _Check:
             for key in taxonomy:
                 if key not in gallery["axes"]:
                     self.add("GP02", f"taxonomy.{key}", f"{key} is not an axis", "write one of " + ", ".join(gallery["axes"]))
-        for sid, schema in (raw.get("data_schemas") or {}).items():
-            source = schema.get("source") if isinstance(schema, dict) else None
-            name = (source or {}).get("path") if isinstance(source, dict) else None
-            if isinstance(name, str) and self.file_stem is not None:
-                tail = name.replace("\\", "/").rstrip("/").split("/")[-1]
-                if tail != "example_data.tsv" or (self.file_stem not in name and "/" in name.lstrip("./")):
-                    self.add("GP06", f"data_schemas.{sid}.source.path", "the data of a gallery example is its own example_data.tsv",
-                             f"write ./assets/gallery_data/{self.file_stem}/example_data.tsv")
         if self.bundle_dir is not None:
             from pathlib import Path
             for companion in gallery["companion_files"]:
@@ -1449,8 +1437,7 @@ def _as_list(value: Any) -> list:
 
 
 def check_recipe(raw: Any, profile: str = "run", *, file_stem: Optional[str] = None, catalogs: Optional[dict] = None,
-                 graph: Any = None, roots: Optional[Iterable] = None, base: Any = None, bundle_dir: Any = None, plans: Any = None,
-                 home_gate: bool = False) -> Result:
+                 graph: Any = None, bundle_dir: Any = None, plans: Any = None, home_gate: bool = False) -> Result:
     """Judge one recipe (a dictionary) in a profile; see the module text for the arguments and the spec for the checks.
 
     `plans`: the engine's plan book of the recipe WITHOUT its audit steps (a `utils.plan_book.PlanBook`), for AU04, the rule of a key drop (`utils.key_drop`); the audit
@@ -1460,4 +1447,4 @@ def check_recipe(raw: Any, profile: str = "run", *, file_stem: Optional[str] = N
     is built). Off for every other caller: the Bootstrapper and the writers produce such a recipe on purpose, BLUEPRINT's Validate holds it."""
     if profile not in PROFILES:
         raise ValueError(f"profile {profile!r} is not one of {PROFILES}")
-    return _Check(raw, profile, file_stem, catalogs, graph, roots, base, bundle_dir, plans, home_gate).run()
+    return _Check(raw, profile, file_stem, catalogs, graph, bundle_dir, plans, home_gate).run()

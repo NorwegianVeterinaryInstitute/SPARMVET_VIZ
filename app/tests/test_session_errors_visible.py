@@ -195,8 +195,9 @@ def test_confirm_without_a_question_deletes_nothing(tmp_path, monkeypatch):
 
 
 def test_a_label_that_is_saved_is_not_told(tmp_path, monkeypatch):
-    """The control: a label that saves gives no notice and is stored."""
+    """The control: a label that saves gives no error and is stored; the only notice is the plain confirmation "Name saved."."""
     screen = Screen(tmp_path, monkeypatch, {LABEL: "run one"})
     screen.run("_handle_session_actions")
-    assert screen.notes == []
+    assert screen.texts("error") == []
+    assert screen.texts("message") == ["Name saved."]
     assert screen.manager.get_session_label(KEY) == "run one"

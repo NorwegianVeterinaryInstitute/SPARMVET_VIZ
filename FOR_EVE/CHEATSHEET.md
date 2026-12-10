@@ -46,10 +46,17 @@ Pin this file. Written 2026-11-28 from `CLAUDE.md` section 4.3 and `my-mentoring
 - A long chat costs more with every turn (the whole chat is re-read each turn). A fresh session that starts from a short file is cheaper.
 
 ## Commands you may want
-- Start the demo deployment: `PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000`
-- Start the demo, branded and static look (screenshot B): `PYTHONPATH=. SPARMVET_DEPLOYMENT=config/deployment/demo/demo-vetinst-figshare.yaml ./.venv/bin/shiny run app/src/main.py --port 8001` (opens recipe figshare_integration; open the tab "Plot C Resistance Class")
+- Start the demo instances (all commands, ports, clean state, checklist): [DEMO_CHEATSHEET.md](DEMO_CHEATSHEET.md) section A. (The deployment files are in `testing/deployments/`; the old path `config/deployment/demo/` does not exist.)
 - Screenshot A with the developer demo above: choose recipe `1_test_data_ST22_dummy` in the list, group "Curiosity plots", tab "Phenotype Genome Length Fragmentation", mode Exploration (the red id warning: click "I have read this" first)
 - Fast check of the code (seconds, no quota): `./.venv/bin/ruff check libs app --select E9,F821,F402,B017,B023`
 - Headless tests: `PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests --ignore=app/tests/test_shiny_smoke.py --ignore=app/tests/test_shiny_smoke_blueprint.py --ignore=app/tests/test_export_download.py --ignore=app/tests/test_every_app_features_starts.py -q`
 - Who is alive (session names, to message them): `~/Documents/Insync/gdrive/OBSWORK/20_GITS/my-mentoring/bin/sessions.py` (or type `-sessionname`)
 - Your demo notes: `USER_DIRECTORY/cheatsheet_demo.md` and `202611_demo_requirement.md` in this folder
+
+
+## Push image to docker hub
+podman login docker.io          # password = your Docker Hub token (Read & Write)
+podman tag localhost/sparmvet-demo:r8 docker.io/evezeyl/sparmvet-demo:0.1.0
+podman push docker.io/evezeyl/sparmvet-demo:0.1.0
+podman tag localhost/sparmvet-demo:r8 docker.io/evezeyl/sparmvet-demo:latest
+podman push docker.io/evezeyl/sparmvet-demo:latest

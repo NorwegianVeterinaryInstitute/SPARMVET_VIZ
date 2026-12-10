@@ -32,6 +32,7 @@ from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import World
 from app.tests.test_session_unreadable_files_told import _save
 from app.tests.register_seed import seed_session
+from app.tests.listed_data import take_example
 
 
 
@@ -70,6 +71,11 @@ class Home:
         if discovered:
             self.bootloader.discovered_data_analysis_recipes = {"tiny": self.world.data_analysis_recipes_dir / "tiny.yaml"}
         self.manager = SessionManager(tmp_path / "user")
+        from app.modules.recipe_copy import CopyOpener
+        self.orchestrator.copy_opener = CopyOpener(self.manager)      # W2: as `server.py` makes HOME's orchestrator, every read is the session's flat copy of the template
+        # W5: HOME reads only the session; the view starts on the example data of the template ("Continue", W4b)
+        self.orchestrator.intake_dir = self.manager.new_intake_dir()
+        take_example(self.orchestrator, "tiny")
         self.home_state = reactive.Value({})
         self.log = reactive.Value([])
         home_theater.define_server(
@@ -174,14 +180,14 @@ def test_a_restore_with_no_data_key_to_compare_is_refused_and_says_so(tmp_path, 
 
 
 def test_a_restore_with_no_recipe_key_still_says_so_and_restores(tmp_path, monkeypatch):
-    """MUTATION K4 fails here: the data key is there and equal, the recipe key is missing: the old warning stays (the recipe part is not G1)."""
+    """W2 (D-0954, D-0975): the data key is there and equal, the recipe key of the view is missing: the session runs its own copy of its template, so nothing is compared with the
+    template and no warning is given about it (the S6b comparison with the recipe on disk is gone); the steps are restored."""
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _save(screen.manager, "the steps")
     with reactive.isolate():
         screen.home_state.set({"data_files": screen.files})
     screen.run("_handle_session_actions")
-    warnings = screen.texts("warning")
-    assert len(warnings) == 1 and "compare" in warnings[0] and ". Suggestion:" in warnings[0], screen.notes
+    assert not [m for m in screen.texts("warning") if "compare" in m], screen.notes
     with reactive.isolate():
         assert screen.home_state.get()["audit_pipeline"], "the restore still happens"
 

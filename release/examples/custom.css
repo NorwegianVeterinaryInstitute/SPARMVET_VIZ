@@ -1,0 +1,18 @@
+/* Example: change the look of the app with a CSS file. Not used unless you point the settings at it.
+   The app always loads its own theme first (config/ui/theme.css); a file like this one only needs the
+   rules that differ. Here: the main action colour (default blue #345beb) is changed to a dark green.
+   To use it: see examples/README.txt ("Switch the look"). Delete the file's rules to go back. */
+.btn-primary,
+.btn-primary:focus {
+    background-color: #1b7f4b !important;
+    border-color: #1b7f4b !important;
+    color: #ffffff !important;
+}
+.btn-primary:hover {
+    background-color: #146339 !important;
+    border-color: #146339 !important;
+}
+.nav-pills .nav-link.active {
+    background-color: #1b7f4b !important;
+    border-color: #1b7f4b !important;
+}

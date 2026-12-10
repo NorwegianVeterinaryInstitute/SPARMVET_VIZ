@@ -40,7 +40,7 @@ data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
-    source: {{type: local_tsv, path: {data_path}}}
+    source: {{type: local_tsv}}
     null_values: []
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
@@ -70,16 +70,22 @@ analysis_groups:
     return entry
 
 
+from app.modules.app_versions import current_versions
+
+
 class _FakeBootloader:
-    def __init__(self, *, raw_data_dir: Path, recipes_dir: Path, user_data_dir: Path,
+    def __init__(self, *, recipes_dir: Path, user_data_dir: Path,
                  available: dict[str, Path] | None = None):
-        self._raw_data_dir = raw_data_dir
         self.data_analysis_recipes_dir = recipes_dir
         self._user_data_dir = user_data_dir
         self.available_data_analysis_recipes = available or {}
 
+    def get_session_import_limits(self):
+        from app.modules.session_manager import SessionImportLimits
+        return SessionImportLimits.default()
+
     def get_location(self, key: str) -> Path:
-        return {"raw_data": self._raw_data_dir, "user_data": self._user_data_dir}[key]
+        return {"user_data": self._user_data_dir}[key]
 
     def get_app_folder(self, key: str) -> Path:
         return app_folder(self._user_data_dir, key)
@@ -119,7 +125,7 @@ def _build_bundle(tmp_path: Path, *, recipe_id="tiny", tamper_data=False,
         "uv_lock_sha256": None,
         "git_commit": "n/a",
         "release_version": "n/a",
-        "software_versions": {"python": "3.14"},
+        "software_versions": {"python": "3.14", **{k: v for k, v in current_versions().items() if k != "git_commit"}},
         "data_source_paths": {"T": str(data_path)},
         "seeds_per_plot": {},
     }
@@ -151,9 +157,8 @@ def _rewrite_effective_run(zip_bytes: bytes, run: dict) -> bytes:
 def _fresh_bootloader(tmp_path: Path, **kw) -> _FakeBootloader:
     recipes_dir = tmp_path / "recipes"
     recipes_dir.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "raw_data").mkdir(exist_ok=True)       # the deployment's data folder exists (the ingestor needs it)
+    (tmp_path / "raw_data").mkdir(exist_ok=True)       # a folder of data files lying next to the importer: nothing may read it
     return _FakeBootloader(
-        raw_data_dir=tmp_path / "raw_data",
         recipes_dir=recipes_dir,
         user_data_dir=tmp_path / "user_data",
         **kw,
@@ -197,21 +202,20 @@ def test_read_effective_run_standalone(tmp_path):
     assert read_effective_run(zb)["data_batch_hash"] == run["data_batch_hash"]
 
 
-def test_import_writes_recipe_and_session(tmp_path):
+def test_import_makes_a_session_and_writes_no_recipe_file(tmp_path):
+    """D-1053: the bundle becomes a session; nothing is written into the templates folder (MUTATION: the importer writes `<id>_imported_<time>.yaml` there again)."""
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
 
-    assert result.imported_recipe_path.exists()
-    written = yaml.safe_load(result.imported_recipe_path.read_text())
-    assert written["id"] == result.recipe_id
-    assert result.recipe_id.startswith("tiny_imported_")
-    assert "plots" not in written      # ConfigManager-internal mirror never persisted
-    assert "joins" in written
-
+    assert result.recipe_id == "tiny" and result.created
+    assert list((tmp_path / "recipes").iterdir()) == []
+    assert not (tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "imports").exists()
     session_dir = bl.get_app_folder("sessions") / result.session_id
     assert (session_dir / "session.json").exists()
-
+    assert (session_dir / "tiny.yaml").exists()                      # its own flat copy of the bundle's recipe
+    copy = yaml.safe_load((session_dir / "tiny.yaml").read_text())
+    assert copy["id"] == "tiny" and "joins" in copy
     assert set(result.legs.keys()) == {"data", "engine", "recipe", "t3_steps"}
 
 
@@ -231,79 +235,127 @@ def _tree(root: Path) -> set[str]:
     return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()} if root.exists() else set()
 
 
-def test_the_data_of_an_import_is_stored_by_dataset_id_in_its_own_folder(tmp_path):
+def test_the_data_of_an_import_is_copied_into_the_session_folder(tmp_path):
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    data_dir = tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "imports" / result.recipe_id / "data"
-    assert [p.name for p in data_dir.iterdir()] == ["T.tsv"]
-    assert (data_dir / "T.tsv").read_text().startswith("sample_id\tgroup")
+    register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
+    record = register["main_data"]["files"]["T"]
+    assert record["source"] == "bundle" and record["copy_path"].startswith("data/")
+    copied = bl.get_app_folder("sessions") / result.session_id / record["copy_path"]
+    assert copied.read_text().startswith("sample_id\tgroup")
+    assert [e["kind"] for e in register["events"]].count("data_kept") == 1
 
 
-def test_the_recipe_path_is_not_touched_and_nothing_is_written_to_raw_data(tmp_path):
-    zb, _run, orig = _build_bundle(tmp_path)
-    original_path = yaml.safe_load(orig.read_text())["data_schemas"]["T"]["source"]["path"]
+def test_the_scratch_folder_of_the_import_is_gone_afterwards(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
-    result = import_bundle(zb, bootloader=bl)
-    written = yaml.safe_load(result.imported_recipe_path.read_text())
-    assert str(written["data_schemas"]["T"]["source"]["path"]) == str(original_path)
-    assert list((tmp_path / "raw_data").iterdir()) == []
+    import_bundle(zb, bootloader=bl)
+    intake = SessionManager(tmp_path / "user_data").intake_root
+    assert not intake.exists() or list(intake.iterdir()) == []
 
 
-def test_the_orchestrator_reads_the_rows_of_the_import_not_the_exporting_machines_file(tmp_path):
+def _with_old_path(zb: bytes, where: str = "data_schemas") -> bytes:
+    """The same bundle, its recipe as an app before W5 wrote it: the table names a data file."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zb)) as zf, zipfile.ZipFile(buf, "w") as out:
+        for n in zf.namelist():
+            data = zf.read(n)
+            if "/data_analysis_recipes_reproducibility/" in n:
+                recipe = yaml.safe_load(data)
+                recipe[where]["T"]["source"]["path"] = "/old/machine/T.tsv"
+                data = yaml.safe_dump(recipe, sort_keys=False).encode()
+            out.writestr(n, data)
+    return buf.getvalue()
+
+
+def test_a_bundle_whose_recipe_names_a_data_file_is_refused_and_nothing_is_written(tmp_path):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    with pytest.raises(BundleImportError, match="older version of the app.*Nothing was imported"):
+        import_bundle(_with_old_path(zb), bootloader=bl)
+    assert _tree(tmp_path / "user_data") == set()
+    assert list((tmp_path / "recipes").iterdir()) == []
+
+
+def test_the_session_of_the_import_runs_on_its_own_copy_and_data(tmp_path):
+    """The session's data is its own copy (W4a): the exporting machine's file and a file in the importer's raw folder change nothing, and a templates folder that holds nothing is enough."""
     from app.modules.orchestrator import DataOrchestrator
+    from app.modules.recipe_copy import CopyOpener
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     (tmp_path / "raw_data" / "T.tsv").write_text("sample_id\tgroup\nOTHER\tZ\n")
     result = import_bundle(zb, bootloader=bl)
-    # the file the recipe still names (the exporting machine's path) now holds other rows
     (tmp_path / "source" / "T.tsv").write_text("sample_id\tgroup\nELSEWHERE\tZ\n")
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", data_lookup="data_analysis_recipe_paths",
-                            imports_dir=bl.get_imports_dir())
-    frame = orch.materialize_tier1(result.recipe_id, "C", tmp_path / "anchor.parquet")
+    sm = SessionManager(tmp_path / "user_data")
+    register = sm.read_register(result.session_id)
+    orch = DataOrchestrator(bl.data_analysis_recipes_dir, copy_opener=CopyOpener(sm), intake_dir=sm.new_intake_dir())
+    sm.follow_session_data(orch, "tiny", register)
+    orch.set_recipe_run("tiny", sm.run_of_session(register))      # the order HOME's sync uses
+    frame = orch.materialize_tier1("tiny", "C", tmp_path / "anchor.parquet")
     assert sorted(frame.collect()["sample_id"].to_list()) == ["S1", "S2"]
 
 
-def test_the_imported_recipe_passes_the_gate_of_home(tmp_path):
-    """HOME's load gate on reload (ADR-094): structure and data, with the data folder of the import."""
-    from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe_data
-    zb, _run, _orig = _build_bundle(tmp_path)
-    bl = _fresh_bootloader(tmp_path)
-    result = import_bundle(zb, bootloader=bl)
-    for mode in ("data_analysis_recipe_paths", "by_dataset_id"):
-        problems = validate_data_analysis_recipe_data(result.imported_recipe_path, tmp_path / "raw_data",
-                                                       data_lookup=mode, imports_dir=bl.get_imports_dir())
-        assert problems == [], (mode, problems)
-
-
-def test_the_session_of_the_import_records_the_files_the_engine_reads(tmp_path):
-    from app.modules.orchestrator import DataOrchestrator
-    zb, _run, _orig = _build_bundle(tmp_path)
-    bl = _fresh_bootloader(tmp_path)
-    result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
-    keys = orch.compute_data_analysis_recipe_keys(result.recipe_id)
-    assert result.legs["data"].actual == keys.data_batch_hash
-    sm = SessionManager(tmp_path / "user_data")
+def test_the_session_of_the_import_records_the_files_the_bundle_carried(tmp_path):
     from app.modules.cache_keys import dataset_file_hashes
     from app.modules.session_register import main_data_hash_of
-    register = sm.read_register(result.session_id)
-    files = orch.get_source_files(result.recipe_id)
-    assert register["data_analysis_recipe_sha256"] == keys.data_analysis_recipe_sha256
-    assert register["main_data"]["data_hash"] == main_data_hash_of(dataset_file_hashes(files))
-    assert register["data_analysis_recipe_id"] == result.recipe_id and register["audits"] == []
+    zb, run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    result = import_bundle(zb, bootloader=bl)
+    assert result.legs["data"].actual == run["data_batch_hash"]
+    register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
+    assert register["main_data"]["data_hash"] == main_data_hash_of(dataset_file_hashes({"T": tmp_path / "source" / "T.tsv"}))
+    assert register["data_analysis_recipe_id"] == "tiny" and register["audits"] == []
 
 
-def test_two_imports_of_the_same_bundle_stay_apart(tmp_path):
+def test_the_same_bundle_imported_twice_gives_one_session_and_says_so(tmp_path):
+    """One session per recipe copy and main data (D-1062): the second import finds the first and makes none; the result says so."""
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     first = import_bundle(zb, bootloader=bl)
-    second = import_bundle(zb, bootloader=bl)       # same second: the timestamp alone would collide
-    assert first.recipe_id != second.recipe_id
-    assert first.imported_recipe_path != second.imported_recipe_path
-    for r in (first, second):
-        assert (tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "imports" / r.recipe_id / "data" / "T.tsv").read_text().startswith("sample_id")
-    assert first.legs["data"].status == second.legs["data"].status == "match"
+    second = import_bundle(zb, bootloader=bl)
+    assert first.created and not second.created and first.session_id == second.session_id
+    assert [p.name for p in bl.get_app_folder("sessions").iterdir() if p.is_dir()] == [first.session_id]
+    assert list((tmp_path / "recipes").iterdir()) == []
+
+
+def test_a_bundle_made_with_other_software_is_refused_and_nothing_is_written(tmp_path):
+    """W8 (D-0961, D-0962): the same refusal as a session zip (MUTATION: the importer does not call `session_version_refusal`)."""
+    zb, run, _orig = _build_bundle(tmp_path)
+    other = dict(run)
+    other["software_versions"] = {"python": "3.14", "app": "0.0.1-other", "polars": "0.0.1", "plotnine": "0.0.1"}
+    bl = _fresh_bootloader(tmp_path)
+    with pytest.raises(BundleImportError, match="other software"):
+        import_bundle(_rewrite_effective_run(zb, other), bootloader=bl)
+    assert _tree(tmp_path / "user_data") == set()
+    assert list((tmp_path / "recipes").iterdir()) == []
+
+
+def test_a_bundle_that_records_no_versions_is_refused_like_an_old_session(tmp_path):
+    zb, run, _orig = _build_bundle(tmp_path)
+    old = dict(run)
+    del old["software_versions"]
+    with pytest.raises(BundleImportError, match="before the app recorded the software versions"):
+        import_bundle(_rewrite_effective_run(zb, old), bootloader=_fresh_bootloader(tmp_path))
+
+
+def test_a_bundle_with_a_session_block_records_where_it_came_from(tmp_path):
+    zb, run, _orig = _build_bundle(tmp_path)
+    run = dict(run)
+    run["session"] = {"session_id": "s_20261109T120000_abcdef", "audit_id": None, "metadata_version": "m1", "events": [{"kind": "x"}]}
+    bl = _fresh_bootloader(tmp_path)
+    result = import_bundle(_rewrite_effective_run(zb, run), bootloader=bl)
+    events = SessionManager(tmp_path / "user_data").read_register(result.session_id)["events"]
+    assert any(e["kind"] == "bundle_imported" and e.get("exported_session_id") == "s_20261109T120000_abcdef" for e in events)
+
+
+def test_the_import_does_not_change_the_templates_folder(tmp_path):
+    """Restart safety: the folder the app lists is as it was, so a start sees the same recipes (the old `<id>_imported_<time>.yaml` repeated the plot ids: X5)."""
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path, available={"tiny": _orig})
+    before = _tree(bl.data_analysis_recipes_dir)
+    import_bundle(zb, bootloader=bl)
+    assert _tree(bl.data_analysis_recipes_dir) == before
 
 
 def test_a_dataset_that_the_recipe_does_not_name_is_kept_apart_and_reported_not_hashed(tmp_path):
@@ -339,7 +391,6 @@ def test_one_dataset_with_a_tsv_and_a_parquet_in_the_bundle_refuses_the_import_a
 
 def test_a_parquet_dataset_is_imported_and_read(tmp_path):
     import polars as pl
-    from app.modules.orchestrator import DataOrchestrator
     zb, _run, _orig = _build_bundle(tmp_path)
     pq = io.BytesIO()
     pl.DataFrame({"sample_id": ["S1", "S2"], "group": ["A", "B"]}).write_parquet(pq)
@@ -347,9 +398,10 @@ def test_a_parquet_dataset_is_imported_and_read(tmp_path):
                       add={"20261109_120000_autotest/data_reproducibility/T.parquet": pq.getvalue()})
     bl = _fresh_bootloader(tmp_path)
     result = import_bundle(zb, bootloader=bl)
-    orch = DataOrchestrator(bl.data_analysis_recipes_dir, tmp_path / "raw_data", imports_dir=bl.get_imports_dir())
-    assert orch.get_source_files(result.recipe_id)["T"].name == "T.parquet"
-    assert sorted(orch.materialize_tier1(result.recipe_id, "C", tmp_path / "a.parquet").collect()["sample_id"].to_list()) == ["S1", "S2"]
+    record = SessionManager(tmp_path / "user_data").read_register(result.session_id)["main_data"]["files"]["T"]
+    assert record["copy_path"].endswith(".parquet")
+    copied = bl.get_app_folder("sessions") / result.session_id / record["copy_path"]
+    assert sorted(pl.read_parquet(copied)["sample_id"].to_list()) == ["S1", "S2"]
 
 
 def test_data_leg_matches_on_an_intact_bundle(tmp_path):

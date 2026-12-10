@@ -70,6 +70,19 @@ class LineageNode:
     shown: str
     made_of: Tuple[str, ...] = ()
     unfollowed: str = ""
+    join_base: str = ""                       # a joined table: the shown name of the table its first join starts from ("meta" for the metadata)
+    joins: Tuple["JoinStep", ...] = ()        # a joined table: the join steps of its tier 1, in step order (empty: none could be read, only the set `made_of` is known)
+
+
+@dataclass(frozen=True)
+class JoinStep:
+    """One join step of a joined table's tier 1, as the engine runs it. number: its place in the tier's step list (1-based). how: the kind (`left`, `inner`, `semi`, `anti`, `right`, `full`, `cross`;
+    `asof` for an as-of join, `conditions` for a join on conditions). right: the shown name of the table it joins ("meta" for the metadata). keys: (left columns, right columns), empty for a join with no keys."""
+    number: int
+    how: str
+    right: str
+    right_is_meta: bool
+    keys: Tuple[Tuple[str, ...], Tuple[str, ...]] = ((), ())
 
 
 @dataclass(frozen=True)
@@ -173,6 +186,28 @@ def _unfollowed_join(steps: Sequence[Any]) -> str:
     return ""
 
 
+ASOF, CONDITIONS = "asof", "conditions"
+
+
+def _joins_of(steps: Sequence[Any], shown_right: Any) -> Tuple[JoinStep, ...]:
+    """The join steps of a tier 1 in step order, read from the steps themselves (the join actions of `action_names`, the keys by `join_keys.key_columns`, as the walk reads them).
+    Empty when there is none or when one cannot be read (no right table named): the caller then shows only the set, never an order or a kind the recipe does not have."""
+    found: List[JoinStep] = []
+    for number, step in enumerate(steps, start=1):
+        if not isinstance(step, dict):
+            continue
+        action = step.get("action")
+        if action not in (action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE):
+            continue
+        right = step.get("right_ingredient")
+        if not isinstance(right, str) or not right:
+            return ()
+        how = ASOF if action == action_names.JOIN_ASOF else CONDITIONS if action == action_names.JOIN_WHERE else str(step.get("how", "left"))
+        keys = tuple(tuple(k) for k in join_keys.key_columns(step)) if action == action_names.JOIN else ((), ())
+        found.append(JoinStep(number, how, "meta" if right == METADATA else shown_right(right), right == METADATA, keys))
+    return tuple(found)
+
+
 def _columns_of(plans: Optional[PlanBook], node_id: str, n_steps: int) -> Tuple[Optional[Tuple[Tuple[str, str], ...]], str]:
     if plans is None:
         return None, "no plan was given, so the columns are not known (they are never guessed from the recipe)"
@@ -244,6 +279,8 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         text = str(body.get("description") or "") if isinstance(body, dict) else ""
         choosable, reason = True, ""
         made_of: List[str] = []
+        joins: Tuple[JoinStep, ...] = ()
+        join_base = ""
         if node.kind == "T3":
             kind, table_kind, tier = "T3", "plot", 3
             target = shown_of(graph.parents(nid)[0])
@@ -263,11 +300,14 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
                 what = f"Original table {shown_of(nid)}, after its T1 ({steps_words})."
             else:
                 made_of = [shown_of(p) for p in graph.parents(nid) if graph.node(p).name != METADATA]
+                joins = _joins_of(node.steps, lambda t: display_names.shown_name(names, display_names.TABLE, t))
+                first = graph.parents(nid)
+                join_base = ("meta" if graph.node(first[0]).name == METADATA else shown_of(first[0])) if first and joins else ""
                 what = f"Table {shown_of(nid)}, built by joining {', '.join(made_of) or 'no other table'}" + (" and the metadata" if brings_metadata(nid) else "") + f", after its T1 ({steps_words})."
             if kind == "result":
                 what += " Nothing is built from it: it is a result table of its own."
         nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else (),
-                                 _unfollowed_join(node.steps)))
+                                 _unfollowed_join(node.steps), join_base, joins))
     by_id = {n.id: n for n in nodes}
     edges = tuple((p, nid) for nid in ids for p in parents[nid])
 

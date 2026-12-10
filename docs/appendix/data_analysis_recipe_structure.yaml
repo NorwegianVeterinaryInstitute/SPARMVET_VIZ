@@ -131,7 +131,7 @@ palette_registry:
       - "#6a4c93"
 
 example_structure: |
-  config/data_analysis_recipes/pipelines/
+  testing/recipes/
   ├── my_data_analysis_recipe.yaml
   └── my_data_analysis_recipe/
       ├── input_fields/

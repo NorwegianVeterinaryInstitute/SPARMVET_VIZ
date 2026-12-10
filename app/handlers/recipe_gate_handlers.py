@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
+provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:usable_config, function:view_data_status (W2: the checks of the session's copy), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
 consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, data_status, available/rejected recipes), app/modules/data_analysis_recipe_validator.py (home_advice_entries)
 consumed_by: app/src/server.py
 doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/rules/ui_implementation_contract.md#14
@@ -22,6 +22,19 @@ from shiny import reactive, render, ui
 
 from app.modules.data_analysis_recipe_validator import home_advice_entries
 from app.modules.notification_utils import make_notifier
+from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
+
+
+def unusable_heading(other):
+    """The heading HOME shows when the data of the open recipe is not usable; `other` is `DataStatus.other` (the problems that are not a file)."""
+    if any(o.startswith(TEMPLATE_PROBLEM) for o in other):
+        return "This data analysis recipe is not available: the template cannot be read"
+    from app.modules.template_notice import CHANGED_WAITING
+    if any(o.startswith(CHANGED_WAITING) for o in other):
+        return "The template of this session changed: choose in the notice"
+    if any(o.startswith(COPY_PROBLEM) for o in other):
+        return "This session cannot run: its copy of the template cannot be used"
+    return "This data analysis recipe has no usable data yet"
 
 
 def follow_gate(available, current, remembered, keep_empty=False):
@@ -92,7 +105,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
     if switched:
         blocks.append(ui.tags.small(
             gate_notes_text(switched),
-            class_="d-block fw-bold", style="font-size: 0.72rem; color: #d62828;"))
+            class_="d-block fw-bold spv-gate-box", style="font-size: 0.72rem; color: #d62828;"))
     if rejected:
         blocks.append(ui.div(
             ui.tags.small(f"{len(rejected)} recipe(s) unavailable — a bug in the recipe (failed structure check):",
@@ -103,7 +116,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
                             style="font-size: 0.68rem;"),
                 ui.tags.div(f"Contact: {r['contact']}" if r.get("contact") else "Contact: not configured for this deployment",
                             style="font-size: 0.68rem; color: #6c757d;"),
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #ffe0e0; border-radius: 3px;")
               for name, r in sorted(rejected.items())],
         ))
     if warnings:
@@ -112,7 +125,7 @@ def gate_notes(rejected, advices, switched, warnings=None):
             *[ui.div(
                 ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
                 *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
               for name, texts in sorted(warnings.items())],
         ))
     entries = home_advice_entries(advices)
@@ -123,24 +136,60 @@ def gate_notes(rejected, advices, switched, warnings=None):
             *[ui.div(
                 ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
                 *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
-                style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
+                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
               for name, texts in entries],
         ))
     return ui.div(*blocks)
 
 
-def usable_config(bootloader, recipe_id, load, session_files=None):
-    """The parsed recipe for HOME's readers (`active_cfg`), or an empty stand-in when the recipe is not usable.
+EXAMPLE_WAITING = "the template's example data waits for your answer:"      # W4b: before the first run on example data HOME asks "Replace it" or "Continue" (D-0967; PROVISIONAL words)
+TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (fix the template in Blueprint):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
+COPY_PROBLEM = "the session's copy of the template cannot be used:"      # W2: how a problem of the session's copy starts (HOME's heading names it apart from a data problem; PROVISIONAL words)
 
-    Not usable: it failed the load gate (structure), its data is not usable (missing or refused file, told by HOME for the chosen recipe), or it is broken on disk since the last check. Nothing is
-    computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state."""
+
+def view_data_status(bootloader, orchestrator, recipe_id):
+    """The data check of a recipe AS THIS VIEW RUNS IT (W2): the structure check and the data check of the session's flat copy of the template (`orchestrator.run_path`), with the files
+    of the view (its per-session mapping, S5). Made at every opening (D-1002; kept by the bootloader while the files keep their size and date). A copy that cannot be used (gone or changed
+    outside the app, D-0960; more than one session of this template on this data) is a problem of its own, never replaced by the template. The ONE place HOME asks it."""
+    from app.modules.data_analysis_recipe_validator import DataStatus
+    if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+        return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id))
+    if orchestrator.example_offer(recipe_id):
+        # W4b (D-0967): nothing runs on the example data before the user answers; HOME's theater shows the question (`example_data_handlers`), nothing is built or read
+        return DataStatus(other=(f"{EXAMPLE_WAITING} replace it with your own files, or continue on it",))
+    refused = _pipeline_refusal_text(orchestrator, recipe_id) if getattr(orchestrator, "pipeline_refusal", None) else ""
+    if refused:
+        # W6 (D-0764, D-0968): the pipeline's handoff was refused as a whole; every reason is named and nothing is read at a path in its place (`pipeline_data_handlers`)
+        return DataStatus(other=(refused,))
+    from app.modules import template_notice as tn
+    from app.modules.recipe_copy import TemplateUnreadable
+    # Eve, 2026-12-06: a template that changed since the session took its copy is neither run nor drawn before the user answers the notice ("Keep my copy" / "Start a new session")
+    _sessions = getattr(getattr(orchestrator, "copy_opener", None), "session_manager", None)
+    changed = tn.pending(_sessions, orchestrator, recipe_id, lambda path: bootloader.copy_gate(path))      # the gate is asked only when a session exists
+    if changed is not None:
+        return DataStatus(other=(f"{tn.CHANGED_WAITING} 'Keep my copy' (the session goes on with its own copy) or 'Start a new session on the new template'.",))
+    try:
+        path = orchestrator.run_path(recipe_id)
+    except TemplateUnreadable as exc:      # no session copy exists yet and the template cannot be read: the template's fault (ADR-107, section 11a)
+        return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
+    except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater
+        return DataStatus(other=(f"{COPY_PROBLEM} {exc}",))
+    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path, session_only=orchestrator.reads_only_session(recipe_id))
+
+
+def usable_config(bootloader, recipe_id, load, orchestrator):
+    """The parsed recipe for HOME's readers (`active_cfg`): the session's flat copy of the template (W2, D-0954), or an empty stand-in when it is not usable.
+
+    Not usable: the template failed the load gate (structure), the session's copy does not pass its own checks or cannot be used, or its data is not usable (missing or refused file, told
+    by HOME for the chosen recipe). Nothing is computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state. The template on disk is
+    never read here: the copy is (`orchestrator.recipe_file`)."""
     if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
         return SimpleNamespace(raw_config={})
-    if not bootloader.data_status(recipe_id, session_files).usable:      # S5: as this view reads it (its per-session mapping)
-        return SimpleNamespace(raw_config={})   # listed, but its data is not usable: nothing is read or built from it; HOME says what is missing or wrong
+    if not view_data_status(bootloader, orchestrator, recipe_id).usable:
+        return SimpleNamespace(raw_config={})   # HOME says what is missing or wrong; nothing is read or built from it
     try:
-        return load(bootloader.get_location("data_analysis_recipes") / f"{recipe_id}.yaml").config
-    except ValueError:
+        return load(orchestrator.recipe_file(recipe_id)).config
+    except ValueError:      # a load error, or `recipe_copy.CopyError`
         return SimpleNamespace(raw_config={})
 
 
@@ -156,7 +205,7 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     return bool(text)
 
 
-def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, session_files_of=None):
+def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, orchestrator=None):
     """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
@@ -217,6 +266,12 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         """The notice goes when the user picks a recipe by hand (the selector changes away from the replacement)."""
         value = safe_input(input, "data_analysis_recipe_id", None)
         previous, _last_value[0] = _last_value[0], value
+        if orchestrator is not None and previous and value is not None and value != previous:
+            # D-1057 (Eve, 2026-12-06): choosing a template never loads earlier data by itself. The files this view read for the template it leaves are forgotten (D-1059, PROVISIONAL): coming
+            # back, its tables wait for data the user chooses (Data Import, or a Restore from the session list: a session is listed, never opened by itself, D-1058). `value is None`
+            # is the selector leaving the page (another user space), not a choice.
+            with reactive.isolate():
+                orchestrator.set_session_files(previous, None)
         with reactive.isolate():
             notice = _switched.get()
         after, announce = notice_after_pick(notice, previous, value, bootloader.available_data_analysis_recipes)
@@ -233,7 +288,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         shown = _remembered.get()
         warnings = {}
         if shown and shown in bootloader.available_data_analysis_recipes:
-            texts = list(bootloader.data_status(shown, session_files_of(shown) if session_files_of is not None else None).warnings)
+            texts = list((view_data_status(bootloader, orchestrator, shown) if orchestrator is not None else bootloader.data_status(shown)).warnings)
             if texts:
                 warnings = {shown: texts}
         return gate_notes(bootloader.rejected_data_analysis_recipes,

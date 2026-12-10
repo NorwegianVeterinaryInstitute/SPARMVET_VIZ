@@ -37,7 +37,7 @@ def expected(tmp_path_factory):
     from pathlib import Path
     from app.modules.orchestrator import DataOrchestrator
     root = Path(__file__).resolve().parents[2]
-    orch = DataOrchestrator(root / "config" / "data_analysis_recipes" / "pipelines", root / "assets" / "test_data")
+    orch = DataOrchestrator(root / "testing" / "recipes")
     folder = tmp_path_factory.mktemp("expected")
     amr = orch.materialize_tier3("1_test_data_ST22_dummy", "amr_heatmap", folder).collect()
     mlst = orch.materialize_tier3("1_test_data_ST22_dummy", "mlst_bar", folder).collect()

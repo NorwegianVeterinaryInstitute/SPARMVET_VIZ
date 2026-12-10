@@ -23,6 +23,7 @@ import yaml
 from app.modules import renamed_keys as rk
 from app.modules.recipe_banner import recipe_banner_title
 from app.src.bootloader import Bootloader
+from app.tests.fresh_user_data import with_fresh_user_data
 from utils.recipe_check import check_recipe
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,7 +39,7 @@ CATALOGS = {
 def valid():
     """A small recipe that passes the check: one change per case."""
     def table(sid):
-        return {"ui_label": sid, "description": "One row per sample.", "source": {"type": "local_tsv", "path": f"assets/test_data/{sid}.tsv"},
+        return {"ui_label": sid, "description": "One row per sample.", "source": {"type": "local_tsv"},
                 "null_values": [], "strip": True,
                 "completion": {"marker": f"{sid}_not_in_original_data", "meaning": "no result for this entity"},
                 "input_fields": {"id": {"type": "String", "is_entity_id": True, "ui_label": "Id"}, "v": {"type": "Float64", "ui_label": "Value"}},
@@ -176,7 +177,7 @@ def test_a_shipped_app_features_file_is_not_refused():
 
 
 def test_the_shipped_deployments_are_not_refused():
-    for path in (REPO / "config/deployment").glob("*/*.yaml"):
+    for path in [*(REPO / "config/deployment").glob("*/*.yaml"), *(REPO / "testing/deployments").glob("*.yaml")]:
         assert rk.renamed_deployment_key_errors(yaml.safe_load(path.read_text()), str(path)) == [], path
 
 
@@ -185,7 +186,7 @@ _COUNT = [0]
 
 def _boot(tmp_path, monkeypatch, branding=None, extra=None, features="qa"):
     locations = {}
-    for k in ("raw_data", "data_analysis_recipes", "user_data", "gallery"):
+    for k in ("data_analysis_recipes", "user_data", "gallery"):
         (tmp_path / k).mkdir(exist_ok=True)
         locations[k] = str(tmp_path / k)
     body = {"deployment_type": "filesystem", "default_app_features": features, "locations": locations}
@@ -251,26 +252,26 @@ def test_no_banner_when_nothing_can_name_the_recipe():
 
 # -- the export writes the app features file as "ui_label (file name)" (D-0497) ---------------------------------------------------
 
-def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatch):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "config/deployment/demo/web-demo.yaml"))
+def test_the_export_text_for_web_demo_is_the_label_with_the_file_name(monkeypatch, tmp_path):
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data("testing/deployments/web-demo.yaml", tmp_path))
     monkeypatch.delenv("SPARMVET_APP_FEATURES", raising=False)
     monkeypatch.chdir(REPO)
     b = Bootloader()
     assert b.app_features_label_with_id == "Web Demo (web-demo)" and b.app_features_id == "web-demo"
 
 
-def _boot_features(monkeypatch, features):
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(REPO / "config/deployment/local/local.yaml"))
+def _boot_features(monkeypatch, features, tmp_path):
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", with_fresh_user_data("testing/deployments/local.yaml", tmp_path))
     monkeypatch.setenv("SPARMVET_APP_FEATURES", features)
     monkeypatch.setenv("SPARMVET_DATA_ANALYSIS_RECIPE", "1_test_data_ST22_dummy")
     monkeypatch.chdir(REPO)
     return Bootloader()
 
 
-def test_the_export_text_for_every_shipped_app_features_file(monkeypatch):
+def test_the_export_text_for_every_shipped_app_features_file(monkeypatch, tmp_path):
     for path in sorted((REPO / "config/app_features").glob("*.yaml")):
         label = yaml.safe_load(path.read_text())["ui_label"]
-        b = _boot_features(monkeypatch, path.stem)
+        b = _boot_features(monkeypatch, path.stem, tmp_path)
         assert b.app_features_label_with_id == f"{label} ({path.stem})", path.stem
 
 
@@ -280,7 +281,7 @@ def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypat
     config.pop("ui_label")
     config.pop("workspaces", None)
     file.write_text(yaml.safe_dump(config))
-    b = _boot_features(monkeypatch, str(file))
+    b = _boot_features(monkeypatch, str(file), tmp_path)
     assert b.app_features_label_with_id == "my_features"      # an underscore in the file name is allowed (D-0483)
 
 
@@ -288,7 +289,7 @@ def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypat
 
 def _demo_raw():
     from app.modules.cache_keys import load_data_analysis_recipe
-    return load_data_analysis_recipe(REPO / "config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml").config.raw_config
+    return load_data_analysis_recipe(REPO / "testing/recipes/1_test_data_ST22_dummy.yaml").config.raw_config
 
 
 def test_the_report_names_each_plot_and_each_group_as_home_does():
@@ -335,13 +336,13 @@ def test_no_name_is_invented_for_a_group_or_a_plot():
 
 # -- the search: nothing removed is left anywhere ----------------------------------------------------------------------------------------
 
-DATA_ROOTS = ["config", "assets/gallery_data", "app/tests/equality", "assets/template_data_analysis_recipes"]
+DATA_ROOTS = ["config", "testing", "assets/gallery_data", "app/tests/equality", "assets/template_data_analysis_recipes"]
 # files that name an old key on purpose: the refusal tables, the specification (its `renamed` table), the migration tools and the checks of this pass
 ON_PURPOSE = {
     "app/modules/renamed_keys.py", "libs/utils/src/utils/recipe_spec.yaml", "libs/utils/src/utils/engine_keys_migration.py",
     "libs/utils/src/utils/recipe_migration.py", "libs/utils/src/utils/contract_migration.py", "libs/utils/src/utils/strict_form_migration.py",
     "assets/scripts/migrate_display_names.py", "assets/scripts/migrate_recipe_engine_keys.py", "assets/scripts/migrate_recipe_format.py",
-    "assets/scripts/convert_gallery_examples.py", "app/modules/app_features_validator.py",
+    "app/modules/app_features_validator.py",
 }
 
 
@@ -369,7 +370,7 @@ def test_no_shipped_yaml_holds_a_removed_key():
 
 def test_no_shipped_recipe_names_anything_with_the_old_label_keys():
     bad = []
-    for p in _files(["config/data_analysis_recipes", "assets/gallery_data", "app/tests/equality"], {".yaml"}):
+    for p in _files(["config/data_analysis_recipes", "testing/recipes", "assets/gallery_data", "app/tests/equality"], {".yaml"}):
         raw = yaml.safe_load(p.read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or "data_schemas" not in raw:
             continue
@@ -404,7 +405,7 @@ def test_no_code_reads_or_writes_a_removed_name():
     allowed = {"title-case fallback": {"libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py",
                                        "libs/test_lab/src/test_lab/bootstrapper.py", "libs/test_lab/src/test_lab/scaffolder.py",
                                        "assets/scripts/create_data_analysis_recipe.py", "assets/scripts/SF_create_data_analysis_recipe.py",
-                                       "assets/scripts/convert_gallery_examples.py", "libs/utils/src/utils/recipe_factory.py"}}
+                                       "libs/utils/src/utils/recipe_factory.py"}}
     bad = []
     for p in list((REPO / "app").rglob("*.py")) + list((REPO / "libs").rglob("*.py")) + list((REPO / "assets/scripts").glob("*.py")):
         rel = _rel(p)

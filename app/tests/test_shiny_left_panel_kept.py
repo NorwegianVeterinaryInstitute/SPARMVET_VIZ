@@ -8,6 +8,7 @@ idle) and then wait until the page has sent that input and the recipe is open.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_left_panel_kept.py -v
 """
 import pytest
+from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page
 from shiny.run import ShinyAppProc
 
@@ -18,7 +19,7 @@ _OPEN = """() => [...document.querySelectorAll('#nav_accordion .accordion-item')
     .filter(i => i.querySelector('.accordion-collapse.show'))
     .map(i => i.querySelector('.accordion-button').innerText.trim())"""
 _NAV_SENT = "() => window.Shiny && Shiny.shinyapp && Shiny.shinyapp.$inputValues && Shiny.shinyapp.$inputValues['sidebar_nav'] !== undefined"
-CHOICE = "Data analysis recipe Choice"
+CHOICE = "Data analysis templates"
 
 # Holds back the page's first send of `sidebar_nav` until released, which is the moment of the late redraw on the old code. The
 # natural timing differs from run to run; this makes the race the same every time (the user's click comes before the input).
@@ -40,6 +41,7 @@ _HOLD_NAV = """(() => { const iv = setInterval(() => {
 @pytest.fixture()
 def fresh(browser, shiny_app: ShinyAppProc):  # noqa: F811
     page = browser.new_page()
+    auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
     yield page, shiny_app.url
     page.close()
 
@@ -78,19 +80,43 @@ def test_panel_closed_in_the_first_moments_stays_closed(fresh):
     assert not any(CHOICE in n for n in opened), opened
 
 
-def test_changing_space_and_back_starts_from_the_fixed_list(fresh):
+def test_changing_space_and_back_returns_to_the_panels_the_user_left(fresh):
+    """HOME-RETURN-STATE (Eve, 2026-12-02): a return to HOME shows the panels as the user left them. It replaces the rule of D-0502 that a change of user space starts from the fixed list."""
     page, url = fresh
     page.goto(url)
     _settle(page)
     _toggle(page, CHOICE)
     _toggle(page, "Export")
-    assert not any(CHOICE in n for n in page.evaluate(_OPEN))
+    left = page.evaluate(_OPEN)
+    assert not any(CHOICE in n for n in left) and any("Export" in n for n in left), left
     page.locator("#sidebar_nav input[value='Gallery'], #sidebar_nav a[data-value='Gallery']").first.click()
     _wait_shiny(page, 30_000)
     page.locator("#sidebar_nav input[value='Home'], #sidebar_nav a[data-value='Home']").first.click()
     _wait_shiny(page, 30_000)
     page.wait_for_timeout(1500)
-    assert any(CHOICE in n for n in page.evaluate(_OPEN)), page.evaluate(_OPEN)
+    assert sorted(page.evaluate(_OPEN)) == sorted(left), (left, page.evaluate(_OPEN))
+
+
+def test_a_second_round_trip_returns_to_what_the_user_left_after_the_first(fresh):
+    """Two round trips: the second returns to what the user left after the first (the memory is renewed at each leave)."""
+    page, url = fresh
+    page.goto(url)
+    _settle(page)
+    for title in ("Export", "Filters"):
+        _toggle(page, title)
+    first = page.evaluate(_OPEN)
+    for space in ("Gallery", "Home"):
+        page.locator(f"#sidebar_nav input[value='{space}'], #sidebar_nav a[data-value='{space}']").first.click()
+        _wait_shiny(page, 30_000)
+        page.wait_for_timeout(1200)
+    _toggle(page, "Filters")
+    second = page.evaluate(_OPEN)
+    assert sorted(second) != sorted(first)
+    for space in ("Gallery", "Home"):
+        page.locator(f"#sidebar_nav input[value='{space}'], #sidebar_nav a[data-value='{space}']").first.click()
+        _wait_shiny(page, 30_000)
+        page.wait_for_timeout(1200)
+    assert sorted(page.evaluate(_OPEN)) == sorted(second)
 
 
 def _hold_then_release(page: Page, url: str, act) -> list:

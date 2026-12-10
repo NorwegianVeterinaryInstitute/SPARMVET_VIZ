@@ -59,8 +59,8 @@ data_schemas:
   Summary:
     ui_label: Summary
     source:
-      type: local_tsv
-      path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv
+      type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
+      # (tables: Summary: path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv)
     null_values: []
     strip: true
     input_fields:
@@ -82,7 +82,7 @@ data_schemas:
 | Field | Required | Purpose |
 |---|---|---|
 | `label` | Yes | Short name shown in the app |
-| `source.path` | Yes | Path to the TSV (relative to project root) |
+| `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file (W5): the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
 | `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
 | `input_fields` | Yes | Columns to ingest: the slug must match the exact TSV header; each has a `type` that is a Polars name (`String`, `Int64`, `Float64`, `Categorical`) |
@@ -446,7 +446,7 @@ goes through the YAML escape hatch panel:
 2. Open the **3. YAML (Raw Source)** panel and add a new entry under `data_schemas:`
    (this panel is editable only under `data_analysis_recipe_edit_enabled` app features files —
    `developer` and `qa`; otherwise it is read-only and you'll need a developer to make the edit)
-3. Set the `source.path` to your TSV file
+3. Set `source: {type: local_tsv}` and list your TSV file in the example-data file of the recipe (`<recipe id>.data.yaml`: `recipe_id` and, under `tables`, the table with its `path` relative to the project root)
 4. Add `input_fields` matching your TSV column headers exactly
 5. Add any `tier1` cleaning steps needed
 6. Click **Save**

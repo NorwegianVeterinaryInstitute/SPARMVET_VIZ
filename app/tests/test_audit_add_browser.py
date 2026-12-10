@@ -23,6 +23,7 @@ Mutation index (each seen failing): MUTATION W1 `_add_at` writes every place at 
 """
 import json
 import os
+import re
 from pathlib import Path
 
 import polars as pl
@@ -70,6 +71,7 @@ def reason_box(page: Page):
 
 def remove_every_step(page: Page) -> None:
     for _ in range(5):
+        wait_shiny(page)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
         buttons = page.locator("[id^='t3_delete_']")
         if not buttons.count():
             return
@@ -182,6 +184,10 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     if GHOST:
         mine = [n for n in newest_session_steps() if n["reason"] == REASON]
         assert sorted((n["place"], n["user_verified"]) for n in mine) == [("T1:Quality_metrics", True), ("T1:ResFinder", True)]
+    # BEFORE the removal the card says the step is written at two places and that the bin removes it at this one only (Eve 2026-12-01)
+    expect(page.locator(CARDS)).to_contain_text("This step is written at 2 places", timeout=15_000)
+    expect(page.locator(CARDS)).to_contain_text("remove it at each place")
+    assert "written at 2 places" in (page.locator("[id^='t3_delete_']").first.get_attribute("title") or "")
     # removal at ONE place keeps the step at the other (D-0780, D-0790)
     page.locator("[id^='t3_delete_']").first.click()
     wait_shiny(page)
@@ -278,3 +284,51 @@ def test_without_the_audit_there_is_no_add(page: Page, shiny_app: ShinyAppProc):
     for element in ("#step_try", "button[id^='place_add_']", "#trial_discard", "#trial_entry_ui .spv-trial-entry"):
         assert page.locator(element).count() == 0, element
     expect(page.locator(".spv-trial-panel")).to_have_count(0)
+
+
+@NEEDS_AUDIT
+def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_is_drawn_again(ready: Page):
+    """D-0502 for the right panel (HOME-PLACE-ACCORDION-1): fold Tier 1 of the plot shown, show another item (the panel is drawn again with another set of tiers): Tier 1 is still folded and the tier that is new
+    (Tier 2 of the table) opens. MUTATION F1 (every tier opens at each draw) fails here."""
+    page = ready
+    enter_audit(page)
+    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    item = lambda tier: page.locator(f"#audit_tier_accordion .accordion-item[data-value='audit_tier_{tier}']")   # noqa: E731
+    button = lambda tier: item(tier).locator(".accordion-button")                                                 # noqa: E731
+    expect(item("T1")).to_be_attached(timeout=30_000)
+    expect(button("T1")).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button("T1").click()
+    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    # Bootstrap sets `collapsed` when the fold starts; the accordion tells the server which panels are open only when the fold has ended (the event `hidden.bs.collapse`). Wait for that end,
+    # else the click on Show below can reach the server before the fold does and the panel is drawn from the old answer (found 2026-12-01: 2 runs of 4 failed on this race).
+    expect(item("T1").locator(".accordion-collapse")).not_to_have_class(re.compile(r"\b(collapsing|show)\b"), timeout=10_000)
+    wait_shiny(page)
+    show_place(page, "T2:ResFinder", keep_chosen=False)                          # another item: the panel is drawn again, with Tier 1 and Tier 2 of the table
+    expect(item("T2")).to_be_attached(timeout=30_000)
+    wait_shiny(page)
+    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    expect(button("T2")).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button("T1").click()                                                          # leave the page as it was for the next test
+    wait_shiny(page)
+
+
+@NEEDS_AUDIT
+def test_the_optional_note_of_a_place_is_typed_before_confirming_and_shown_on_the_card(ready: Page, tables):
+    """D-0782 point 1: the box "Note for this place (optional)" sits at the place; what is typed there is on the card of the step at that place, beside the one reason."""
+    page = ready
+    remove_every_step(page)
+    try_at_resfinder(page, tables)
+    note_box = page.locator("input[id^='trial_note_']")
+    expect(note_box).to_have_count(1)
+    expect(page.locator("#trial_entry_ui")).to_contain_text("Note for this place (optional)")
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    note_box.fill("second plate, look again")
+    note_box.press("Tab")
+    wait_shiny(page)
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    page.locator(ADD).click()
+    wait_shiny(page, 60_000)
+    expect(page.locator(CARDS)).to_contain_text("Note at this place: second plate, look again", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text(f"Reason: {REASON}")
+    remove_every_step(page)

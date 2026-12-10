@@ -24,8 +24,16 @@ from app.tests.test_shiny_data_import import OWN_FILE, _open_data_import
 from app.tests.test_shiny_smoke import _wait_shiny
 
 
-def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_click(page: Page, shiny_app: ShinyAppProc):
+def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_click(page: Page, shiny_app: ShinyAppProc, tmp_path):
     original = OWN_FILE.read_bytes()
+    # an upload identical to the metadata the session reads is refused and draws nothing (D-1020): the data refresh needs a file whose content differs
+    lines = original.decode().split("\n")
+    first = lines[1].split("\t")
+    first[3] = "Sweden" if first[3] != "Sweden" else "Norway"
+    lines[1] = "\t".join(first)
+    changed = tmp_path / "metadata_one_country_changed.tsv"
+    changed.write_text("\n".join(lines))
+    assert changed.read_bytes() != original
     state = {"hold": False, "ws": None}
     held: list = []
 
@@ -49,7 +57,7 @@ def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_c
         _wait_shiny(page, 120_000)
         page.wait_for_timeout(2_500)
 
-        page.set_input_files("#data_import_multi_upload", str(OWN_FILE))        # the recipe's own file, written back unchanged: the data refresh draws the theater again
+        page.set_input_files("#data_import_multi_upload", str(changed))        # a changed metadata file (the recipe's own file is not written, S5): the data refresh draws the theater again
         page.wait_for_selector("#data_import_assign_0", timeout=15_000)
         page.select_option("#data_import_assign_0", "metadata_schema")
         _wait_shiny(page)

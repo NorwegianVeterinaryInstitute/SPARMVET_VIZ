@@ -15,14 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
+from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
 
-try:
-    from importlib.metadata import version as _version
-    APP_VERSION = _version("SPARMVET_VIZ")
-except Exception:                      # not installed as a package (a checkout): the version is then unknown, said so in the log
-    APP_VERSION = "unknown"
 
 
 def entity_id_columns(raw: Any) -> List[str]:
@@ -49,7 +45,7 @@ def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "") -> Optional
     if not session_id:
         return None
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
-    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), APP_VERSION)
+    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), app_versions.app_version())
     return log
 
 
@@ -104,12 +100,37 @@ def record_restored(user_data, state: Mapping[str, Any], recipe_id: str, steps_i
     return _guarded(go)
 
 
-def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str) -> Optional[str]:
-    """Write the `export_made` record (which steps were in force and the hashes of the export)."""
+def record_metadata_change(user_data, state: Mapping[str, Any], recipe_id: str, event: Mapping[str, Any]) -> Optional[str]:
+    """Write the `metadata_changed` record (S7, D-1017): the version before and now, why, the tables built again. Returns a plain warning when it could not be written."""
     def go() -> Optional[str]:
         log = log_of(user_data, state, recipe_id)
         if log is None:
             return None
-        log.append(L.EVENT_EXPORT, {"steps_in_force": list(steps_in_force), "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash})
+        log.append(L.EVENT_METADATA, {k: event.get(k) for k in ("from", "to", "old_sha256", "new_sha256", "same_bytes_as", "why", "tables_rebuilt")})
+        return None
+    return _guarded(go)
+
+
+def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result) -> Optional[str]:
+    """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back. `result` is a `metadata_update.ReapplyResult`."""
+    from app.modules.metadata_update import event_steps
+
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result)})
+        return None
+    return _guarded(go)
+
+
+def record_export(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: List[str], recipe_sha256: str, data_batch_hash: str, bundle_last_hash: str = "") -> Optional[str]:
+    """Write the `export_made` record (which steps were in force, the hashes of the export and the hash the bundle's own copy of the log ends on). Called when the bundle is complete, not before."""
+    def go() -> Optional[str]:
+        log = log_of(user_data, state, recipe_id)
+        if log is None:
+            return None
+        log.append(L.EVENT_EXPORT, {"steps_in_force": list(steps_in_force), "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+                                         "bundle_log_last_hash": bundle_last_hash})
         return None
     return _guarded(go)

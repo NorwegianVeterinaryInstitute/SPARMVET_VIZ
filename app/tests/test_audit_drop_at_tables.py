@@ -165,14 +165,14 @@ def test_a_join_key_dropped_at_a_t1_place_is_refused_with_the_rule_sentence_and_
     assert "sample_id" in columns and "status" in columns
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, ["sample_id"]), columns=columns, shown=RESFINDER, plans=world.plans)
     note = harness.notes[-1]
-    assert note.startswith("Cannot drop the column 'sample_id' at T1:ResFinder: it is read as a join key by step ")
-    assert "A join needs its key column" in note and note.endswith("Nothing was tried."), note
+    assert note.startswith("Cannot drop 'sample_id' at ResFinder (Table, T1): it is the key of a later join (")
+    assert note.endswith("Nothing was tried.") and "T1:" not in note and "step " not in note, note
     assert _nodes_of(harness) == [] and harness.trial.tried == [], "nothing was tried: no trial, the engine never ran"
     from app.tests.test_trial_panel_dependencies import _flush
-    harness.live.set("preview_col_selector", _kept(columns, ["overlap"]))
+    harness.live.set("preview_col_selector", _kept(columns, ["ResFinder_not_in_original_data"]))
     harness.live.set("step_try", 2)
     _flush()
-    assert _nodes_of(harness) == [("overlap", RESFINDER)] and harness.notes[-1].startswith("The drop is tried"), "the refusal blocks no other step of the audit (D-0861)"
+    assert _nodes_of(harness) == [("ResFinder_not_in_original_data", RESFINDER)] and harness.notes[-1].startswith("The drop is tried"), "the refusal blocks no other step of the audit (D-0861): a column nothing later reads"
 
 
 def test_several_columns_next_to_a_join_key_are_refused_together_and_the_rule_decides_by_place_not_by_name(monkeypatch, world):
@@ -185,7 +185,10 @@ def test_several_columns_next_to_a_join_key_are_refused_together_and_the_rule_de
     assert _nodes_of(harness) == [], "one refused column stops the whole step: it is one decision"
     at_t2 = names_at(world, "T2:ResFinder")
     later = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(at_t2, ["sample_id"]), columns=at_t2, shown="T2:ResFinder", plans=world.plans)
-    assert _nodes_of(later) == [("sample_id", "T2:ResFinder")] and later.notes[-1].startswith("The drop is tried"), "the refusal is by place: no later join reads it at tier 2"
+    assert _nodes_of(later) == [] and "key of a later join" not in later.notes[-1] and "drawn by the plot AMR Heatmap" in later.notes[-1], \
+        "by place (D-0358): no later join reads it at tier 2, so the join sentence is gone; a plot draws it, so D-0782 point b refuses it with the other sentence"
+    clear = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(at_t2, ["overlap"]), columns=at_t2, shown="T2:ResFinder", plans=world.plans)
+    assert _nodes_of(clear) == [("overlap", "T2:ResFinder")] and clear.notes[-1].startswith("The drop is tried"), "a column no later step or plot reads is tried"
 
 
 def test_the_trial_of_a_drop_at_a_table_is_not_stopped_by_the_old_gate_that_wanted_a_plot(monkeypatch, world):
@@ -198,7 +201,7 @@ def test_the_trial_of_a_drop_at_a_table_is_not_stopped_by_the_old_gate_that_want
 def test_nothing_shown_or_a_source_is_refused_with_the_plain_sentence(monkeypatch, world):
     columns = names_at(world, AMR_T1)
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, [COLUMN]), columns=columns, shown="DS:Bracken", plans=world.plans)
-    assert _nodes_of(harness) == [] and harness.notes[-1].endswith("Nothing was tried.") and "Show a table or a plot" in harness.notes[-1]
+    assert _nodes_of(harness) == [] and harness.notes[-1].endswith("Nothing was tried.") and "source file, read-only" in harness.notes[-1] and "Show a table (T1 or T2)" in harness.notes[-1], "the sentence of source_view (D-0842)"
 
 
 # ---- the audit copy, the audit recipe and the export -----------------------------------------------------------------------------
@@ -235,7 +238,7 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     record = yaml.safe_load(members["audit_steps.yaml"])
     step = record["steps_by_place"][0]
     assert (step["written_at"], step["action"], step["column"], step["reason"]) == ("T1:U", "drop_column", "weight", "weight is not needed")
-    recipe = yaml.safe_load(members["audit_recipe/tiny_audited.yaml"])
+    recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
     last = recipe["data_schemas"]["U"]["tier1"]["steps"][-1]
     assert last["action"] == "polars_drop" and last["columns"] == ["weight"], last
     clear_data_analysis_recipe_cache()

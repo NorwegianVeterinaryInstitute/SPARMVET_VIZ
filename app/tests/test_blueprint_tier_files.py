@@ -188,7 +188,7 @@ def test_a_plot_with_tier3_keeps_it_last(fn):
 # -- the whole round trip on files: what Blueprint saves, the checker accepts
 
 def test_a_tier_file_and_a_plot_file_saved_by_blueprint_give_a_recipe_the_checker_accepts(fn, tmp_path):
-    samples = minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="Samples")
+    samples = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="Samples")
     samples["tier1"] = Include("tiny/wrangling/samples_t1.yaml")
     plots = {"per_year": Include("tiny/plots/per_year.yaml")}
     recipe = minimal_recipe("tiny", schemas={"samples": samples}, plots=plots)
@@ -231,7 +231,7 @@ def inventory_html(master: Path) -> str:
 
 
 def test_the_inventory_names_the_groups_and_the_plots_by_their_ui_label_in_the_recipe_or_in_the_file(tmp_path):
-    samples = minimal_schema("data/samples.tsv", {"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="Samples")
+    samples = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label="Samples")
     plots = {"inline_plot": minimal_plot("samples", {"x": "year"}, label="Written in the recipe"),
              "file_plot": Include("tiny/plots/file_plot.yaml"), "lost_plot": Include("tiny/plots/lost.yaml")}
     recipe = minimal_recipe("tiny", schemas={"samples": samples}, plots=plots)

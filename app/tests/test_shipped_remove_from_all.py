@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _shipped():
-    base = ROOT / "config" / "data_analysis_recipes"
-    return sorted(p for folder in ("pipelines", "templates", "retest") for p in (base / folder).glob("*.yaml"))
+    base = ROOT / "testing" / "recipes"
+    return sorted(p for folder in (base, base / "retest") for p in folder.glob("*.yaml"))
 
 
 @pytest.mark.parametrize("path", _shipped(), ids=lambda p: f"{p.parent.name}/{p.name}")
@@ -41,7 +41,7 @@ def test_the_demo_recipe_without_the_engine_reaches_what_the_names_prove_and_lis
     """Names only (no engine plan): 13 of the 27 tables that hold the key (the metadata table, 17th, is not an audit place and is listed as left alone, D-0632) are proved by the declared columns and the steps the walk reads; the 13 behind a step it does not
     read are listed as unsure with the engine's missing plan as the reason, never guessed (the engine's plan reaches all 27: `app/tests/test_remove_from_all_demo.py`).
     The 28th table (`APEC_STEC_virulence_genes`) has no sample column and is not mentioned."""
-    raw, _ = load_recipe(ROOT / "config" / "data_analysis_recipes" / "pipelines" / "1_test_data_ST22_dummy.yaml")
+    raw, _ = load_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml")
     option, graph = rfa.describe(raw, "sample_id"), build_graph(raw)
     assert option.offered and len(graph.collections()) == 30
     assert len(option.places) == 13 and len(option.unsure) == 14 and {n.code for n in option.unsure} == {rfa.PLAN_FAILED}

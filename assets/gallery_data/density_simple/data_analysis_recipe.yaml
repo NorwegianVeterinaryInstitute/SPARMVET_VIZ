@@ -8,12 +8,14 @@ info:
     Shows the smooth distribution of a single numeric variable, for several groups drawn over each other with
     transparent fills.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/density-plot.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 100 rows and 3 columns (id, growth_index, species).
-    source: {type: local_tsv, path: ./assets/gallery_data/density_simple/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

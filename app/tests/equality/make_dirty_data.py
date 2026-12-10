@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 RECIPE_ID = "1_test_data_ST22_dummy"
-SOURCE_DIR = "assets/test_data/1_test_data_ST22_dummy"
+SOURCE_DIR = "testing/data/1_test_data_ST22_dummy"
 FILES = {
     "metadata": "test_metadata_20260307_105756.tsv",
     "amr": "test_data_ResFinder_20260307_105756.tsv",
@@ -239,7 +239,7 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     The shipped recipe says `null_values: []` (no text is missing). A missing cell in a number column cannot be read without a null text, so most staged recipes say that the
     empty text is a missing value (after the strip). Everything else is the shipped recipe: the `completion` blocks, the steps of every table, join and plot (fragments written in)."""
     from utils.recipe_loader import load_recipe
-    shipped = repo / "config/data_analysis_recipes/pipelines" / f"{RECIPE_ID}.yaml"
+    shipped = repo / "testing/recipes" / f"{RECIPE_ID}.yaml"
     raw, problems = load_recipe(shipped)
     assert raw is not None and not problems, problems
     rel_data = (out_dir / "data" / data_folder).relative_to(repo).as_posix()
@@ -251,13 +251,20 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     staged["metadata_schema"] = copy.deepcopy(raw["metadata_schema"])
     staged["joins"] = {name: copy.deepcopy(raw["joins"][name]) for name in KEEP_JOINS}
     staged["analysis_groups"] = {name: copy.deepcopy(raw["analysis_groups"][name]) for name in KEEP_GROUPS}
-    for table in (*staged["data_schemas"].values(), staged["metadata_schema"]):
+    # W5 (D-0967, D-1022): a recipe names no data file; the files are listed in the example-data file next to it. The staged copy lists the staged data
+    from utils.example_data import example_data_file_of, example_data_text, read_example_data
+    shipped_files = {t: e.text for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None, base=repo).entries.items()}
+    listed = {}
+    for name, table in (*staged["data_schemas"].items(), ("metadata_schema", staged["metadata_schema"])):
         old = SOURCE_DIR + "/"
-        assert table["source"]["path"].lstrip("./").startswith(old), table["source"]["path"]
-        table["source"]["path"] = rel_data + "/" + Path(table["source"]["path"]).name
+        assert shipped_files[name].lstrip("./").startswith(old), shipped_files[name]
+        listed[name] = rel_data + "/" + Path(shipped_files[name]).name
         table["null_values"] = list(null_values)
+    for name in staged["additional_datasets_schemas"]:
+        listed[name] = shipped_files[name]
     target = out_dir / "recipes"
     target.mkdir(parents=True, exist_ok=True)
+    example_data_file_of(target / f"{new_id}.yaml").write_text(example_data_text(new_id, listed), encoding="utf-8")
     header = (f"# STAGED COPY of the demo recipe {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; null_values is {null_values}.\n"
               "# Only the tables, joins and plots the equality check covers; every step is the shipped one (fragments written in).\n"
               "# Made by app/tests/equality/make_dirty_data.py. Do not edit by hand.\n")

@@ -34,10 +34,10 @@ def open_plot(page: Page, plot_id: str, timeout: int = 60_000) -> None:
     wait_shiny(page, timeout)
 
 
-def set_mode(page: Page, mode: str) -> None:
+def set_mode(page: Page, mode: str, wait_timeout: int = 10_000) -> None:
     """Switch the HOME mode and wait for the SERVER to have taken it (the caption under the control changes with the mode). The click can land before the control is ready, or be undone by a redraw
     of the mode row (found in the first test of several files, always under load): so wait for the control, click, and when the state did not change, click once more; then say plainly if it still did not."""
-    wait_shiny(page)       # after a switch of user space the page is still drawing HOME again: a click made then can land on the old control
+    wait_shiny(page, wait_timeout)       # after a switch of user space the page is still drawing HOME again: a click made then can land on the old control
     radio = page.locator(f"#home_mode input[value={mode}]")
     expect(radio).to_be_attached(timeout=30_000)
     caption = page.locator("#mode_caption_ui")
@@ -51,11 +51,11 @@ def set_mode(page: Page, mode: str) -> None:
                 page.locator(f"#home_mode label:has(input[value={mode}])").first.click()       # the visible label: another way in when the input click was undone
         except Exception as exc:        # Playwright: "Clicking the checkbox did not change its state" (the mode row was drawn again under the click)
             last_error = exc
-        wait_shiny(page)
+        wait_shiny(page, wait_timeout)
         if radio.is_checked():
             break
         page.wait_for_timeout(1500 * (attempt + 1))        # the mode row is still being drawn again (entering or leaving Audit mode draws a lot): wait, then try again
-        wait_shiny(page)
+        wait_shiny(page, wait_timeout)
     else:
         raise AssertionError(f"The mode control did not change to {mode!r} after four clicks (last error: {last_error})")
     if was and caption.count():
@@ -63,7 +63,7 @@ def set_mode(page: Page, mode: str) -> None:
             page.wait_for_function("(was) => { const c = document.querySelector('#mode_caption_ui'); return !c || c.innerText !== was; }", arg=was, timeout=20_000)
         except Exception:
             pass       # the caption may be the same in both modes in some setups; the checked control below is the assertion
-    wait_shiny(page)
+    wait_shiny(page, wait_timeout)
     expect(radio).to_be_checked()
 
 
@@ -162,6 +162,26 @@ def wait_preview_rows_below(page: Page, n: int, timeout: int = 20_000) -> None:
                     const m = t.match(/(?:of )?(\d+) rows?\b/); return !!m && +m[1] < n; }""", arg=n, timeout=timeout)
 
 
+def give_a_value(page: Page) -> None:
+    """Give the value box of the add-row form a value (D-0915: the number boxes start empty, so "+ Add" adds nothing without one). A list of the column values: its first value is picked; a number box: the first value of the column in the preview."""
+    page.wait_for_function("() => document.getElementById('fb_value') !== null", timeout=15_000)
+    if page.evaluate("() => !!document.getElementById('fb_value').selectize"):
+        page.wait_for_function("() => Object.keys(document.getElementById('fb_value').selectize.options).length > 0", timeout=15_000)
+        page.evaluate("() => { const s = document.getElementById('fb_value').selectize; s.addItem(Object.keys(s.options)[0]); }")
+    else:
+        # a number that exists in the column (the first cell under its header in the preview), so that "not equal" removes rows
+        cell = page.evaluate("""() => {
+            const col = document.getElementById('fb_col').value;
+            const ths = Array.from(document.querySelectorAll('#home_data_preview thead th'));
+            const i = ths.findIndex(t => t.innerText.trim() === col);
+            const td = document.querySelector('#home_data_preview tbody tr') && document.querySelector('#home_data_preview tbody tr').children[i];
+            return i >= 0 && td ? td.innerText.trim() : '1';
+        }""")
+        page.locator("#fb_value").fill(cell)
+        page.wait_for_timeout(200)
+    wait_shiny(page)
+
+
 # -- the one way to create an audit step (FLOW-3): stage a condition or a drop, Try, (mark), reason, Add to audit pipeline ----------------------------------
 ADD_NOTICE = "Step added to the audit pipeline at"
 
@@ -201,10 +221,15 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     while True:
         button = page.locator("button[id^='place_add_']").first
         expect(button).to_be_enabled(timeout=15_000)
+        clicked_id = button.get_attribute("id")
         button.click()
         written += 1
         wait_shiny(page, 60_000)
         expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
+        # the notice is sent before the panel is drawn again: the button just pressed can still be on the page, and counting the buttons then takes it
+        # for a pending place (a second click, "written at 2 places" for a one-place step; the app ignores that second click, so the fault is the helper's).
+        # Wait until THAT button (its id holds the number of the Try and the place) is gone; what remains are the places still pending.
+        page.wait_for_function("(id) => !document.getElementById(id)", arg=clicked_id, timeout=30_000)
         if page.locator("button[id^='place_add_']").count() == 0:
             break
     if expected_places is not None:

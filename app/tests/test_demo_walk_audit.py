@@ -12,7 +12,7 @@ The recipe is `1_test_data_ST22_dummy`, the one the lineage tests call the demo 
 `app/tests/test_id_completion_in_the_app.py` names DEMO: it is the shipped recipe with the most tables (ResFinder, MLST, the quality tables) and plots built from them.
 
 The walk (each stage is a small function, so that a later slice changes one stage only):
-  1 open          the recipe opens in Exploration, with the mode row and no Compare
+  1 open          the template is chosen; HOME asks about its example data (W4b): Continue; the recipe opens in Exploration, with the mode row and no Compare
   2 audit mode    switch to Audit: the Compare switch appears, the lineage panel can be opened; no group tabs and no plot tabs (slice 3b): one plot area, "Plot shown: AMR Heatmap"
   2a try          (FLOW-1) a condition on the plot shown is tried: the rows the step removes, the trial shown in words, Discard (nothing is applied)
   3 lineage       open "Path of the data" (it is open on entering Audit mode); choose the place: the first table, tier 1 (ResFinder): nothing changes on screen; Show it and see its table (slice 3a);
@@ -43,7 +43,10 @@ from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
-from app.tests.test_shiny_smoke import _choose_fb_op, _load_data_analysis_recipe, _open_filters_panel, _wait_shiny
+from app.tests.test_shiny_smoke import _choose_fb_op, _choose_recipe, _load_data_analysis_recipe, _open_app, _open_filters_panel, _wait_shiny
+from app.tests.example_data_page import answer
+
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-data question by hand, as the demo does (example_data_page.py)
 
 RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
@@ -58,7 +61,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def expected(tmp_path_factory):
     """The rows the data preview must show before and after the step, from the engine's own table of the plot (computed here, not typed in)."""
     from app.modules.orchestrator import DataOrchestrator
-    orch = DataOrchestrator(ROOT / "config" / "data_analysis_recipes" / "pipelines", ROOT / "assets" / "test_data")
+    orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("walk")
     table = orch.materialize_tier3(RECIPE, PLOT, where).collect()
     resfinder_rows = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect().height
@@ -77,6 +80,13 @@ def expected(tmp_path_factory):
 # -- the stages ---------------------------------------------------------------------------------------------------
 
 def stage_open(page: Page, url: str) -> None:
+    """1 open: the app opens the demo template; before its first run HOME asks about the example data (W4b, D-0967): nothing is built until the answer, and the walk
+    continues on the example data, as the demo does. The session is then made on the copies of the example files (D-0966)."""
+    _open_app(page, url)
+    _choose_recipe(page, RECIPE)
+    expect(page.locator("#home_example_data_question")).to_contain_text("It is not your own data", timeout=60_000)
+    assert page.locator(".nav-link:has-text('Quality Control')").count() == 0, "nothing is shown before the answer"
+    answer(page, "continue")
     _load_data_analysis_recipe(page, url, RECIPE)
     _open_filters_panel(page)
     open_plot(page, "amr_heatmap")
@@ -145,7 +155,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=30_000)
     add_to_pipeline(page, REASON, expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
-    expect(_line(page, PLACE).locator(".spv-lin-mark")).to_contain_text("audit step", timeout=15_000)
+    expect(_line(page, PLACE).locator(".spv-lin-mark")).to_have_text("*", timeout=15_000)
     show_place(page, f"T3:{PLOT}", keep_chosen=False)
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("its table changed", timeout=20_000)
     wait_preview_rows(page, expected["after"], timeout=60_000)           # the rows went down by exactly the rows the filter removes
@@ -233,7 +243,7 @@ def stage_export(page: Page, expected: dict) -> None:
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
     assert "written at 1 of 1 place" in report
-    recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audited.yaml")]
+    recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audit.yaml")]
     assert len(recipes) == 1, f"the audit recipe is in the bundle: {recipes}"
 
 

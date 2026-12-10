@@ -36,10 +36,12 @@ from app.modules.orchestrator import tier1_path_for, tier2_path_for
 from utils import action_names
 
 REPO = Path(__file__).resolve().parents[2]
-RETEST_TIER2 = REPO / "config/data_analysis_recipes/retest/retest_tier2.yaml"
-BROKEN = REPO / "config/data_analysis_recipes/retest/retest_broken_header.yaml"
-BAD_SELECT = REPO / "config/data_analysis_recipes/retest/retest_bad_select_column.yaml"
-SAMPLES = REPO / "assets/test_data/retest/samples.tsv"
+RETEST_TIER2 = REPO / "testing/recipes/retest/retest_tier2.yaml"
+BROKEN = REPO / "testing/recipes/retest/retest_broken_header.yaml"
+# W5 (D-0967): the recipe names no data file; RT-30 edits the file its example-data file lists
+BROKEN_DATA = REPO / "testing/recipes/retest/retest_broken_header.data.yaml"
+BAD_SELECT = REPO / "testing/recipes/retest/retest_bad_select_column.yaml"
+SAMPLES = REPO / "testing/data/retest/samples.tsv"
 # The stored tables live in the app folder of the retest deployment (user_data tmp/RETEST/user/); the path comes from the one function.
 ANCHORS = app_folder(REPO / "tmp/RETEST/user", "tables")
 T1_NAME = tier1_path_for(ANCHORS, "retest_tier2", "Result").name   # the stored tables of the recipe carry its id (D-0771)
@@ -78,7 +80,7 @@ def with_step_moved_to_tier1(text: str) -> str:
 
 
 def with_header_fixed(text: str) -> str:
-    """RT-30: the recipe reads the file whose header has the declared column."""
+    """RT-30: the example-data file of the recipe lists the file whose header has the declared column (W5: the recipe itself names no data file)."""
     return _replace_once(text, "retest/genes_renamed_header.tsv", "retest/genes.tsv")
 
 
@@ -130,9 +132,9 @@ def main() -> int:
     ap.add_argument("--headed", action="store_true", help="show the browser")
     args = ap.parse_args()
 
-    originals = {p: p.read_text(encoding="utf-8") for p in (RETEST_TIER2, BROKEN, BAD_SELECT, SAMPLES)}
+    originals = {p: p.read_text(encoding="utf-8") for p in (RETEST_TIER2, BROKEN_DATA, BAD_SELECT, SAMPLES)}
     shutil.rmtree(REPO / "tmp/RETEST", ignore_errors=True)
-    env = {**os.environ, "PYTHONPATH": ".", "SPARMVET_DEPLOYMENT": "config/deployment/local/retest.yaml",
+    env = {**os.environ, "PYTHONPATH": ".", "SPARMVET_DEPLOYMENT": "testing/deployments/retest.yaml",
            "SPARMVET_APP_FEATURES": "qa"}
     srv = None
 
@@ -230,7 +232,7 @@ def main() -> int:
             waiting = page.inner_text("#home_recipe_waiting_data")
             check("RT-31 select step with a misspelled column: reported with the message of the engine",
                   'unable to find column "phenotype"' in waiting, waiting[:300])
-            BROKEN.write_text(with_header_fixed(originals[BROKEN]), encoding="utf-8")
+            BROKEN_DATA.write_text(with_header_fixed(originals[BROKEN_DATA]), encoding="utf-8")
             BAD_SELECT.write_text(with_select_column_fixed(originals[BAD_SELECT]), encoding="utf-8")
             open_data_analysis_recipe(page, url, "retest_broken_header")
             check("RT-30 after the fix, chosen again with no restart, the recipe shows its data",

@@ -27,7 +27,7 @@ After adding or changing an example's data analysis recipe or data, regenerate i
 
 ## The key of a picture (D-0400, built)
 
-`gallery_previews.py --apply` writes `preview_plot.picture_key.json` beside each picture it keeps or writes: the key of the recipe,
+`assets/scripts/gallery_previews.py --apply` writes `preview_plot.picture_key.json` beside each picture it keeps or writes: the key of the recipe,
 the data and the plotnine version (`viz_gallery.picture_key`). At app start the Gallery compares it with the files now and lists
 an example whose picture is not current in its notice. Nothing is drawn or compared pixel by pixel at start.
 

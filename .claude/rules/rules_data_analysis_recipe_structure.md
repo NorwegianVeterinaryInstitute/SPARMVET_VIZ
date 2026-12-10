@@ -30,7 +30,7 @@ There is no `output_fields/` folder: `output_fields` and `final_contract` are re
 
 ## 3. Structural Authority Reference
 
-The file `config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy.yaml` serves as the official structural standard.
+The file `testing/recipes/1_test_data_ST22_dummy.yaml` serves as the official structural standard.
 
 - Any adaptations made to the `1_test_data_ST22_dummy.yaml` template logic or subdirectory groupings MUST be immediately reflected back into this rulebook to remain the authoritative requirement for the entire system.
 
@@ -290,6 +290,7 @@ building one.
     the file the app reads for the table exists (`_file_problem_kind`), not by the type of the error.
   - **A table with no rows is valid**, with a plain warning beneath the selector (D-0745).
   - The checks of the ids never block (section 13).
+- **Names too long for Windows are a structure problem (D-1117; built, words PROVISIONAL).** On every system (D-1120), the structure check refuses a recipe whose recipe id, table ids or plot ids would make a stored path longer than the budget of D-1115 (`utils.path_length.USER_DATA_RELATIVE_BUDGET`): the sentence names the stored name that is too long, its length and by how many characters it exceeds the budget. It is a structure problem and not an opening problem because it depends on the recipe's text and the system only, is the same at every opening and fails at the first write; a problem of the opening (a plot that does not draw) may be a problem of the data file and keeps the recipe in the list. Code `app/modules/name_budget.py`, called by `engine_load_problems`; test `app/tests/test_name_budget.py` (every shipped recipe and Gallery example passes).
 - **A plot that cannot be drawn at opening** keeps the recipe in the list (D-0766): the opening
   goes on with the other tables and plots, a notice names the plot and the reason and says it may
   be a problem of the data file, and the plot shows its own error in its place
@@ -326,8 +327,8 @@ building one.
   does not raise: it returns the recipe HOME opens with, or None when none is chosen.
   `bootloader.has_usable_data_analysis_recipe` says whether any recipe passed the structure check.
   `active_cfg()` (`app/src/server.py`) returns an empty stand-in when no recipe is open, and HOME
-  shows a plain line instead of tabs: "No data analysis recipe is chosen yet. Choose one in the
-  list \"Data analysis recipe\" on the left." when recipes exist, and "No data analysis recipes
+  shows a plain line instead of tabs: "No data analysis template is chosen yet. Choose one in the
+  list \"Data analysis template\" on the left." when recipes exist, and "No data analysis recipes
   yet" (pointing at Blueprint/Test Lab, whichever this deployment enables) when none passed.
 - **Pre-release testing is a separate, earlier line of defence**, not replaced by this gate. How
   a recipe is tested before production (edge cases) is a task to study (D-0761).
@@ -371,7 +372,7 @@ The file name without `.yaml` is the data analysis recipe id (selector, cache ke
 
 Before anything else the app makes the ids equal. When it reads the files of a recipe, before the steps of tier 1, every table that takes part gets a line for each entity id of the union that it lacks, and a yes/no marker column (true on an added line). Code: `libs/utils/src/utils/id_completion.py`; the reading is `DataOrchestrator._read_source`; the plan of every place, the data check and the build read the same function.
 
-- **Who takes part:** the table `metadata_schema` and every table of `data_schemas` that declares an `is_entity_id` (the first one written). A table of `additional_datasets_schemas` (look-ups, databases: "not the ones concerning our results", D-0610) never takes part. The union is the set of the usable ids of these tables as read from their files (strip, missing-value words and declared type applied, no step). With no metadata the data tables complete each other.
+- **Who takes part:** the table `metadata_schema` and every table of `data_schemas` that declares an `is_entity_id` (the first one written); the cgMLST pair table (`cgmlst_hamming`) declares none on purpose, because an id key on a table with two id columns would give incorrect results (D-1063, confirms D-0702), so it takes no part. A table of `additional_datasets_schemas` (look-ups, databases: "not the ones concerning our results", D-0610) never takes part. The union is the set of the usable ids of these tables as read from their files (strip, missing-value words and declared type applied, no step). With no metadata the data tables complete each other.
 - **The block (required, E04 to E07):** every table that takes part states `completion: {marker: <column name>, meaning: <a sentence>}` (D-0574, D-0586: "A : required meaning"; the owner's words of 2026-11-24: one marker pattern for every table, `<table>_not_in_original_data`, the metadata included; `meaning` is a free sentence of the recipe maker about the table, refused when missing or blank (E05) and never judged; the app's own words for an added line are `missing in original table`). The recipe never records how many lines were added. The marker is not a zero: a count, a sum or a stamp of the recipe sees an added line, so the recipe says what it means; the marker column is kept (D-0586), and a `polars_select` that lists a fixed set of columns drops it unless it lists it.
 - **What is never done:** nothing is removed or changed in the data (D-0597); a line with no usable id (missing, empty, only spaces) stays, is not completed and is listed; the app does no data cleaning in HOME (D-0593 to D-0596): the meaning of "-" and the trimming are the recipe's (`null_values`, `strip`, a visible step); Data Import is unchanged.
 - **The one exception: a metadata file does not repeat an entity id (D-0775, D-0828; built 2026-12-01, the words PROVISIONAL).** The data check (`check_data_analysis_recipe_data`, and the Data Import check) refuses the metadata FILE, never the recipe (D-0763; kind `wrong_file`), when an entity id appears on more than one line, judged on the id as read (strip, missing-value words, declared type; compared as text, as written; a missing or blank id is no id and is not a repeat). It names each repeated id with its lines in the file (the header is line 1), says whether the rows are identical (delete one) or in which columns they differ, and says that real repeats belong in a data table with its own id. The file is never changed; the user corrects it and uploads it again. Why: a left join of a metadata with a repeated id multiplies the rows of a data table (3 rows became 5). Code: `utils.id_completion.duplicate_ids`, `duplicate_ids_refusal`; tests: `app/tests/test_metadata_duplicate_ids.py`, `libs/utils/tests/test_duplicate_ids.py`.

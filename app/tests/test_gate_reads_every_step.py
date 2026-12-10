@@ -18,8 +18,8 @@ from transformer.data_wrangler import DataWrangler
 from utils.recipe_factory import minimal_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
-RETEST = ROOT / "config" / "data_analysis_recipes" / "retest"
-RAW = ROOT / "assets" / "test_data"
+RETEST = ROOT / "testing" / "recipes" / "retest"
+RAW = ROOT / "testing" / "data"
 
 STEP = {"action": "polars_drop_nulls", "subset": ["value"]}
 
@@ -104,20 +104,20 @@ def test_a_tier_in_an_old_shape_is_one_problem_at_its_place_and_no_second_one(tm
 
 def test_retest_bad_select_column_is_rejected_for_its_real_reason():
     """The recipe that passed the gate when the readers looked for `wrangling`: its select step names a column that does not exist."""
-    problems = validate_data_analysis_recipe_data(RETEST / "retest_bad_select_column.yaml", RAW)
+    problems = validate_data_analysis_recipe_data(RETEST / "retest_bad_select_column.yaml")
     assert len(problems) == 1
     assert 'unable to find column "phenotype"' in str(problems[0])
 
 
 def test_a_data_check_that_ran_none_of_the_written_steps_is_a_problem_not_a_pass(monkeypatch):
     monkeypatch.setattr(DataWrangler, "tier_steps", staticmethod(lambda body, tier, audit=False: []))
-    problems = validate_data_analysis_recipe_data(RETEST / "retest_bad_select_column.yaml", RAW)
+    problems = validate_data_analysis_recipe_data(RETEST / "retest_bad_select_column.yaml")
     assert problems, "the gate must not pass a recipe whose steps it did not run"
     assert any("were not checked" in p.problem and "fault of the app" in (p.tip or "") for p in problems)
 
 
 def test_the_check_of_a_good_recipe_with_steps_is_still_clean():
-    assert validate_data_analysis_recipe_data(RETEST / "retest_tier2.yaml", RAW) == []
+    assert validate_data_analysis_recipe_data(RETEST / "retest_tier2.yaml") == []
 
 
 def test_the_validator_uses_the_one_reader_of_the_engine():

@@ -10,7 +10,6 @@ REPO = Path(__file__).resolve().parents[2]
 NEEDLE = ".venv/bin/python"
 ALLOWED = {
     # (file, text on the line): reason
-    ("libs/viz_gallery/src/viz_gallery/gallery_manager.py", "CONVERT_HINT"): "command text shown to a person",
 }
 
 

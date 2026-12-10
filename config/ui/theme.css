@@ -34,6 +34,8 @@
  *  31. HOME Audit mode: the chosen places with Show, the shown mark and the band above the preview (slice 3a)
  *  32. HOME Audit mode: trying an audit step (FLOW-1) and adding it (FLOW-2)
  *  34. HOME Audit mode: the empty plot holder of a table with no plot (D-0808, D-0850)
+ *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
+ *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -602,7 +604,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
  * markdown content rendered inside it lives here.
  *
  * To customise per-deployment without touching this file, create a CSS file that
- * @imports theme.css and overrides these rules — exactly like assets/demo/demo_vetinst.css
+ * @imports theme.css and overrides these rules — exactly like testing/branding/demo_vetinst.css
  * does for the banner/app features.  Point the app features file's theme_css key at your file.
  *
  * Selectors
@@ -1234,12 +1236,10 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 
 /* ── 29. HOME lineage panel in Audit mode (D-0629, D-0634) ───────────────── */
-/* app/handlers/lineage_handlers.py draws the container, app/src/www/lineage_view.js builds the list and the map. THE MAP SHOWS MEANING, NOT TIER (Eve, 2026-12-01; PROVISIONAL, D-0634): grey #6c757d =
-   can be viewed, cannot be edited (a source file, the figure of a plot, a table that is not a place); green = a place where an audit step can be written (T1, T2, T3): the nearest green of the palette is
-   the teal #10a395; black #1a1a1a = chosen; red #d62828 = a place where the lineage cannot YET be followed (a join of a kind the app does not follow, D-0452, D-0844). Shape: a square is a table (a
-   source file, T1, T2, the Result data T3), a circle is a plot (its figure). Colour is never the only signal: the shape, a tag in words on the list line and the sentence of the text area say the same.
-   What is built from the chosen place keeps the blue ring (#345beb); a mark of an audit step is a text ("*" on the map, "audit step" in the list). 2026-11-26: the list and the map have their own sizes
-   (drag handles, kept in local storage), the map pans and zooms, the line Chosen is bold dark teal on the amber tint, the tag no plot is the result colour, the column headings and the graph numbers are SVG text. */
+/* app/handlers/lineage_handlers.py draws the container, app/src/www/lineage_view.js builds the list and the map. THE MAP SHOWS MEANING, NOT TIER (Eve, 2026-12-01; PROVISIONAL, D-0634) and says each meaning ONCE, in the legend, not on each line:
+   grey #6c757d = can be viewed, cannot be edited (a source file, the figure of a plot, a tier 2 no plot reads); teal #10a395 = an editable place whose lineage can be followed; red #d62828 = the lineage cannot YET be followed (a join of a kind the app does not follow, D-0452,
+   D-0844; a row condition can still be written there); black #1a1a1a = the current selection; amber #ffc107 (tint #fff3cd on the list line) = built from the selection; "*" in bold dark teal = holds an audit step. Shape: a square is a table, a circle a figure.
+   No colour changes on hover; a keyboard focus has a visible outline (:focus-visible). 2026-11-26: the list and the map have their own sizes (drag handles, kept in local storage), the map pans and zooms, the line Chosen is bold dark teal on the amber tint, the tag no plot is the result colour, the column headings and the graph numbers are SVG text. */
 .spv-lin-panel .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; }
 .spv-lineage { font-size: 0.8rem; color: #1a1a1a; }
 .spv-lin-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -1273,16 +1273,18 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px 0; }
 .spv-lin-group-title { font-size: 0.75rem; font-weight: 700; color: #6c757d; text-transform: none; }
 .spv-lin-line { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-size: 0.78rem; }
-.spv-lin-line:hover, .spv-lin-line:focus, .spv-lin-line.hot { background: #f8f9fa; border-color: #dee2e6; outline: none; }
-.spv-lin-line:focus-visible { outline: 2px solid #345beb; }
+/* hover and keyboard focus-visible get the same blue outline (an outline, not a fill or stroke: colour keeps its meaning; D-0926, PROVISIONAL form); no colour change on hover or on a mouse focus (Eve, 2026-12-01); a keyboard user keeps a visible outline (:focus-visible, the accessibility minimum, PROVISIONAL: a question back to her) */
+.spv-lin-line:focus { outline: none; }
+.spv-lin-line:hover, .spv-lin-line:focus-visible { outline: 2px solid #345beb; }
 .spv-lin-line.not-choosable { color: #6c757d; cursor: default; }
 .spv-lin-line.chosen { font-weight: 700; border-color: #1a1a1a; background: #eef0fb; }
-.spv-lin-line.built { border-left: 3px solid #345beb; font-weight: 600; }
+/* what is built from the chosen place: the amber tint #fff3cd with an amber bar #ffc107 (palette 1c, 1e; it reads on the white of the list and next to the grey and teal dots) */
+.spv-lin-line.built { background: #fff3cd; border-left: 3px solid #ffc107; font-weight: 600; }
 .spv-lin-swatch { display: inline-block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 2px; border: 2px solid; flex: 0 0 auto; }
 .spv-lin-swatch.circle { border-radius: 50%; }
-/* the dot beside a list line follows the choice like the dot of the map: dark and bold for the chosen place, blue and bold for what is built from it */
+/* the dot beside a list line follows the choice like the dot of the map: dark and bold for the chosen place, amber and bold for what is built from it */
 .spv-lin-line.chosen .spv-lin-swatch { background: #1a1a1a; border-color: #1a1a1a; border-width: 4px; }
-.spv-lin-line.built .spv-lin-swatch { border-color: #345beb; border-width: 3px; }
+.spv-lin-line.built .spv-lin-swatch { border-color: #ffc107; border-width: 3px; }
 .spv-lin-swatch.viewonly { background: #6c757d; border-color: #6c757d; }
 .spv-lin-swatch.place { background: #10a395; border-color: #10a395; }
 .spv-lin-swatch.red { background: #d62828; border-color: #d62828; }
@@ -1296,33 +1298,33 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-legend-mark.place { background: #10a395; border-color: #10a395; }
 .spv-lin-legend-mark.chosen { background: #1a1a1a; border-color: #1a1a1a; }
 .spv-lin-legend-mark.red { background: #d62828; border-color: #d62828; }
+.spv-lin-legend-mark.built { background: #ffffff; border-color: #ffc107; }
 .spv-lin-tag, .spv-lin-mark { font-size: 0.65rem; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; }
 /* "no plot": the result colour (the teal tint, #0b6358 on #e6f7f5: contrast 6.46 to 1) */
 .spv-lin-tag { color: #0b6358; background: #e6f7f5; border-color: #10a395; margin-left: auto; white-space: nowrap; }
-.spv-lin-madeof { font-size: 0.65rem; color: #6c757d; margin-left: 6px; white-space: nowrap; }
+.spv-lin-madeof { font-size: 0.65rem; color: #6c757d; margin-left: 6px; white-space: nowrap; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* the number of an independent graph, the same N in the list (heading and every line) and on the map (at the first dot of the graph) */
 .spv-lin-gnum { font-size: 0.65rem; font-weight: 700; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; min-width: 16px; text-align: center; flex: 0 0 auto; background: #ffffff; }
 .spv-lin-gnum-svg { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
 .spv-lin-head { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
 .spv-lin-mark:empty { display: none; }
-/* the tag in words that goes with the colour (red: error red on the 20 percent tint of section 1e; grey: the muted grey; the green stays the result tag colour) */
-.spv-lin-tag.viewonly { color: #6c757d; background: #f8f9fa; border-color: #6c757d; }
-.spv-lin-tag.red { color: #d62828; background: #ffe0e0; border-color: #d62828; }
-.spv-lin-mark { color: #0b6358; background: #d5efec; border-color: #10a395; }
+/* the mark of an audit step: a bold dark "*" (the legend says what it means) */
+.spv-lin-mark { font-size: 12px; font-weight: 700; color: #0b6358; background: transparent; border: 0; padding: 0 2px; }
 .spv-lin-svg { display: block; width: 100%; height: 100%; }
 .spv-lin-edge { stroke: #6c757d; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.spv-lin-edge.built { stroke: #345beb; stroke-width: 1.5; }
+.spv-lin-edge.built { stroke: #e0a800; stroke-width: 1.5; }
 .spv-lin-arrowhead { fill: #6c757d; }
 .spv-lin-dot { stroke-width: 2; cursor: pointer; vector-effect: non-scaling-stroke; }
 .spv-lin-dot.viewonly { fill: #6c757d; stroke: #6c757d; }
 .spv-lin-dot.place { fill: #10a395; stroke: #10a395; }
 .spv-lin-dot.red { fill: #d62828; stroke: #d62828; }
-/* what is built from the chosen place: nearly as thick as the chosen place (4 against 5), in the blue, so that the two stay apart (a hover only hints, 3) */
-.spv-lin-dot.built { stroke: #345beb; stroke-width: 4; }
-.spv-lin-dot.built-hint { stroke: #345beb; stroke-width: 3; }
-.spv-lin-dot.hot { stroke: #1a1a1a; stroke-width: 3; }
+/* what is built from the chosen place: the amber #ffc107 ring, 4 against 5 of the chosen place; a hover changes nothing (Eve, 2026-12-01) */
+.spv-lin-dot.built { stroke: #ffc107; stroke-width: 4; }
 .spv-lin-dot.chosen { fill: #1a1a1a; stroke: #1a1a1a; stroke-width: 5; }
-.spv-lin-dot:focus { outline: none; stroke: #1a1a1a; stroke-width: 4; }
+.spv-lin-dot:focus { outline: none; }
+.spv-lin-dot:hover, .spv-lin-dot:focus-visible { outline: 2px solid #345beb; outline-offset: 2px; }
+/* the words of a node that the legend already says: only for a screen reader */
+.spv-lin-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spv-lin-dotmark { font-size: 12px; font-weight: 700; fill: #0b6358; pointer-events: none; }
 .spv-lin-text { margin-top: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #dee2e6; border-radius: 6px; background: #f8f9fa; max-height: 190px; overflow: auto; }
 .spv-lin-text-head { font-size: 0.8rem; font-weight: 700; margin-bottom: 2px; }
@@ -1442,3 +1444,16 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-tiers.accordion { --bs-accordion-btn-padding-y: 4px; --bs-accordion-btn-padding-x: 8px; --bs-accordion-body-padding-y: 4px; --bs-accordion-body-padding-x: 6px; margin-top: 4px; }
 .spv-audit-tiers .accordion-button { font-size: 0.85rem; font-weight: 700; }
 .spv-audit-partial { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+
+/* ── 36. A metadata update of a session (S7, D-0715, D-0987; PROVISIONAL) ──── */
+/* Existing tokens only (rules_css_style_spec.md 1e, 2). A step set aside is told in words ("SET ASIDE, not applied") and in the error colours of section 1e (#d62828 on #ffe0e0),
+   with a 3 px left bar, so the state is not told by colour alone; a step applied again is a muted line (0.75rem, #6c757d); the result in Data Import is the info surface of section 1a. */
+.spv-audit-set-aside { font-size: 0.75rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-left: 3px solid #d62828; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
+.audit-node-tier3.spv-audit-card-set-aside { border: 1px solid #d62828; }
+.spv-audit-remeasured { font-size: 0.75rem; color: #6c757d; margin-top: 2px; overflow-wrap: anywhere; }
+.spv-metadata-result { font-size: 0.75rem; color: #1a1a1a; background: #fafafa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px 8px; margin-top: 6px; overflow-wrap: anywhere; }
+.spv-metadata-result-title { font-size: 0.8rem; font-weight: 700; color: #345beb; margin-bottom: 2px; }
+.spv-metadata-result .spv-audit-set-aside { margin-top: 2px; }
+
+/* ── Notes under the recipe selector (refused recipes, data warnings, advice): a long recipe id has no place to break, so it wraps inside the side panel instead of widening the box (R5 item 5) ── */
+.spv-gate-box { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

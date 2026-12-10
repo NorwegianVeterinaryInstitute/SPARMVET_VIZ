@@ -5,7 +5,7 @@ the ResFinder identity threshold) is invisible to every dirty scenario: the stag
 recipe that is NOT the data location or the null_values must equal the same part of the shipped recipe.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/equality/test_staged_recipes_are_fresh.py -q
-MUTATION (seen failing, 2026-11-29): `pl.col('identity') > 90` changed to `> 80` in config/data_analysis_recipes/pipelines/1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml:
+MUTATION (seen failing, 2026-11-29): `pl.col('identity') > 90` changed to `> 80` in testing/recipes/1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml:
 the three staged scenarios fail and name the table ResFinder.
 """
 import copy
@@ -18,13 +18,13 @@ from app.tests.equality import make_dirty_data as m
 from utils.recipe_loader import load_recipe
 
 REPO = Path(__file__).resolve().parents[3]
-SHIPPED, PROBLEMS = load_recipe(REPO / "config/data_analysis_recipes/pipelines" / f"{m.RECIPE_ID}.yaml")
+SHIPPED, PROBLEMS = load_recipe(REPO / "testing/recipes" / f"{m.RECIPE_ID}.yaml")
 STAGED_FILES = {name: Path(__file__).parent / "recipes" / f"{new_id}.yaml" for name, (new_id, _, _) in m.SCENARIOS.items()}
 
 
 def _without_location(table: dict) -> dict:
     table = copy.deepcopy(table)
-    table["source"].pop("path")
+    table["source"].pop("path", None)      # W5: a recipe names no data file; the location is in the example-data file
     table.pop("null_values", None)
     return table
 

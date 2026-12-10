@@ -13,7 +13,7 @@ from pathlib import Path
 
 import polars as pl
 
-from ingestion.ingestor import DataIngestor
+from ingestion.ingestor import ingest
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_SUFFIXES = {".tsv", ".csv", ".yaml", ".yml", ".json"}
@@ -66,7 +66,7 @@ def test_ingestion_reads_crlf_and_lf_to_the_same_table_with_no_cr_left(tmp_path)
     (tmp_path / "crlf.tsv").write_bytes(lf.replace(b"\n", b"\r\n"))
     tables = {}
     for name in ("lf", "crlf"):
-        lazy, _ = DataIngestor(str(tmp_path))._open(name, {"source": {"type": "local_tsv", "path": str(tmp_path / f"{name}.tsv")}})
+        lazy = ingest(tmp_path / f"{name}.tsv", name, {"source": {"type": "local_tsv"}, "null_values": [], "strip": False})
         tables[name] = lazy.collect()
     assert tables["lf"].equals(tables["crlf"])
     assert not any("\r" in v for v in tables["crlf"]["note"].cast(pl.String).drop_nulls().to_list())

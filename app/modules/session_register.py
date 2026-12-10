@@ -7,10 +7,10 @@ the audits (each linked to its original session and to the data it was made on) 
 This module is pure: no Shiny, no session manager. It builds, reads and writes registers and answers questions about them (which register holds this recipe on this data; do the
 files on disk equal the data of the register). `SessionManager` does the folder work around it.
 
-PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, the format number 7, every sentence of a refusal.
+PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: function:note_stored (S5: the same bytes uploaded again are kept), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: app/modules/cache_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0312)
@@ -27,23 +27,35 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping
 
+from app.modules import app_versions as av
 from app.modules.cache_keys import batch_hash_of
+from app.modules.timestamps import now_iso as _now_iso, sort_key
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
-# refused as a whole and nothing is converted. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
-SESSION_FORMAT_VERSION = 8
+# refused as a whole and nothing is converted; a refused session is deleted by the user (D-0962). Number 10 (D-1024, slice W4a): a session is a sandbox, its folder holds its own
+# copy of its template as one file named by the template id and its own copy of every data file it was given; the register names each copy by a path relative to the folder (`copy_path`,
+# D-1036); the shared store `data_hashed/` and its `store_path` are gone (D-1034). Number 9 (D-0978, slice W2): the session works on ONE flat copy of its template, made
+# once when the template is imported (`recipe_copy`, D-0975); the multi-file snapshots of S6 (`recipe_snapshots`) and the record of a recipe that changed under a session are gone. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
+SESSION_FORMAT_VERSION = 10
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")
-SOURCE_RECIPE_PATH = "recipe_path"      # S4: the file was found at the place the recipe reads (its declared path, or the app's data folder for a table with no path)
+SOURCE_RECIPE_PATH = "recipe_path"      # S4: the file was found at the place the recipe reads; W5: a recipe names no data file any more (D-0967), so only a register written before W5 holds it
 SOURCE_UPLOADED = "uploaded"            # S4: the file was written by Data Import (Apply, after the check)
 SOURCE_PIPELINE = "pipeline"            # S4: the file is delivered by a pipeline (a deployment that finds data by table name)
 SOURCE_BUNDLE = "bundle"                # S4: the file was carried by an imported bundle
-SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE)
+SOURCE_EXAMPLE = "example"              # W4b: the file is the example data of the template (its example-data file `<id>.data.yaml`, D-1022), copied into the session at "Continue"
+SOURCES = (SOURCE_RECIPE_PATH, SOURCE_UPLOADED, SOURCE_PIPELINE, SOURCE_BUNDLE, SOURCE_EXAMPLE)
 _SOURCE_WORDS = {SOURCE_RECIPE_PATH: "found at the place the recipe reads", SOURCE_UPLOADED: "uploaded in Data Import",
-                 SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle"}
+                 SOURCE_PIPELINE: "delivered by the pipeline", SOURCE_BUNDLE: "carried by an imported bundle",
+                 SOURCE_EXAMPLE: "example data of the template"}
 EVENT_RESTORE, EVENT_EXPORT, EVENT_DATA_KEPT, EVENT_FOUND_ON_DISK = "restore", "export", "data_kept", "found_on_disk"
+EVENT_BUNDLE_IMPORTED = "bundle_imported"      # S10: the session was made by importing an export bundle; the event names the session the bundle was made from
+EVENT_IMPORTED = "imported"      # S10: the session came in with a session zip (W4a: the zip is the folder and carries every copy, D-1034)
+EVENT_STEPS_REAPPLIED = "steps_reapplied"      # S7: after a metadata update the audit steps were applied again, re-measured, set aside or back (D-0715)
+EVENT_RECIPE_COPY = "recipe_copy"      # W2: the template was imported into the session as one flat file, the session's own copy (D-0975)
+EVENT_TEMPLATE_KEPT = "template_kept"      # W7: the user chose "Keep my copy" for a changed template; the event names what the template was (D-0954, D-0979; PROVISIONAL)
 WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on an audit while the app has no input for initials (small point 3)
 
 
@@ -76,7 +88,7 @@ def session_format_problem(data, where: str) -> str | None:
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return _now_iso()
 
 
 def new_session_id(now: datetime | None = None) -> str:
@@ -94,9 +106,19 @@ def valid_session_id(session_id) -> bool:
 # What the data files are
 # ----------------------------------------------------------------------------------------------------------------------
 
+def metadata_tables(files: Mapping) -> list[str]:
+    """The tables other than `METADATA_ID` that read the metadata FILE (D-1018): their file has the bytes of the metadata's file (identity by file, not by path, D-0969). In the demo recipe
+    `QA_year_types` and `QA_aggregated_no_key`. They count as metadata for the identity of a session, so a metadata upload is an update of the same session. Sorted; empty when the
+    metadata has no file."""
+    meta = _sha_of(files[METADATA_ID]) if METADATA_ID in files else ""
+    return sorted(t for t in files if t != METADATA_ID and meta and _sha_of(files[t]) == meta)
+
+
 def main_tables(files: Mapping) -> list[str]:
-    """The main data of a session: every table except the metadata (`METADATA_ID`), sorted. One definition, used by the register and by the guards."""
-    return sorted(t for t in files if t != METADATA_ID)
+    """The main data of a session: every table except the metadata (`METADATA_ID`) and the tables that read the metadata file (`metadata_tables`, D-1018), sorted. One definition, used by the
+    register and by the guards."""
+    meta = set(metadata_tables(files))
+    return sorted(t for t in files if t != METADATA_ID and t not in meta)
 
 
 def main_data_hash_of(files: Mapping) -> str:
@@ -118,12 +140,13 @@ def source_words(source: str | None) -> str:
 def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping | None = None, now: str | None = None) -> dict:
     """`{table: {"path"?, "sha256"}}` (what HOME keeps) to the register's record of each file.
 
-    Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `date` (the day the file was LAST MODIFIED on disk, as found:
-    for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
+    Recorded per file: `original_name` (the name of the file on disk, or the name the user uploaded when `intake` says so), `original_path` (W4b: the path of the file it came from, as
+    named: the path the app read, or the path the example-data file lists; None for an upload, whose path the browser does not give), `date` (the day the file was LAST MODIFIED on disk,
+    as found: for an uploaded file it is the day the app wrote it), `size`, `sha256`, `source` (see `SOURCES`; None when not known) and `recorded_at` (the MOMENT this record was made, UTC: not the file's date).
 
-    `intake` is what this view reads from the app's store (S5: the per-session mapping, `{table: {"sha256", "original_name", "source", "store_path"}}`). It is used for a table only when
-    the file read still has that sha256 (a copy changed by hand is not labelled as an upload); then the record also carries `store_path`, the place of the copy in the store. A path that is
-    not there gives no date and no size.
+    `intake` is what this view reads from a copy the app holds (the per-session mapping after `session_data.take_into_session`: `{table: {"sha256", "original_name", "source",
+    "copy_path"}}`). It is used for a table only when the file read still has that sha256 (a copy changed by hand is not labelled as an upload); then the record also carries `copy_path`, the
+    place of the copy RELATIVE TO THE SESSION FOLDER (W4a, D-1036 point 2). A path that is not there gives no date and no size.
     """
     now = now or now_iso()
     out = {}
@@ -132,10 +155,11 @@ def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping
         sha = _sha_of(entry)
         noted = (intake or {}).get(table) or {}
         taken = bool(noted) and bool(sha) and noted.get("sha256") == sha
-        rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name, "date": None, "size": None, "sha256": sha,
-                     "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
-        if taken and noted.get("store_path"):
-            rec["store_path"] = noted["store_path"]
+        rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name,
+                     "original_path": (noted.get("original_path") if taken else (str(entry.get("path")) if entry.get("path") else None)),
+                     "date": None, "size": None, "sha256": sha, "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
+        if taken and noted.get("copy_path"):
+            rec["copy_path"] = noted["copy_path"]
         path = entry.get("path")
         if path and Path(path).exists():
             stat = Path(path).stat()
@@ -164,10 +188,11 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
-def _metadata_record(version_id: str, record: dict, now: str) -> dict:
-    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "date", "size", "sha256", "source")}, "stored": bool(record.get("store_path"))}
-    if record.get("store_path"):
-        out["store_path"] = record["store_path"]      # S5: the place of the copy the app kept of this version (`data_store`)
+def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None) -> dict:
+    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
+           "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
+    if record.get("copy_path"):
+        out["copy_path"] = record["copy_path"]      # W4a: the copy the session holds of this version, relative to its folder (`session_data`, D-1036 points 1 and 2)
     return out
 
 
@@ -190,23 +215,27 @@ def audit_display_name(register: dict, audit: dict) -> str:
 
 
 def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str | None = None, session_id: str | None = None, now: str | None = None,
-                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None) -> dict:
+                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None, recipe_copy: Mapping | None = None) -> dict:
     """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1.
+
+    `recipe_copy` (W2, D-0975): the record of the session's flat copy of its template (`recipe_copy.keep`); the session's recipe hash is then the copy's. A session's copy is made ONCE and
+    never changes (no "update to the current template", D-0958).
 
     `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
     now = now or now_iso()
     described = describe_files(files, source=source, intake=intake, now=now)
-    main = {t: {**described[t], "stored": bool(described[t].get("store_path"))} for t in main_tables(described)}      # `stored`: the session reads a copy the app kept (S5, `store_path`)
+    main = {t: {**described[t], "stored": bool(described[t].get("copy_path"))} for t in main_tables(described)}      # `stored`: the session reads a copy in its own folder (W4a, `copy_path`)
     register: dict = {
         "schema_version": SESSION_FORMAT_VERSION,
         "session_id": session_id or new_session_id(),
         "revision": 0,
         "created_at": now,
         "last_used": now,
+        "versions": av.current_versions(),      # W1: the app, polars and plotnine versions and the git commit the session was made with (D-0961); a save records its own
         "label": "",
         "data_analysis_recipe_id": recipe_id,
-        "data_analysis_recipe_sha256": recipe_sha256,
-        "recipe_sha256_seen": [recipe_sha256] if recipe_sha256 else [],
+        "data_analysis_recipe_sha256": (recipe_copy or {}).get("sha256") or recipe_sha256,
+        "recipe_copy": dict(recipe_copy) if recipe_copy else None,      # W2: the session's flat copy of its template (`recipe_copy.keep`); W4a: one file in the session folder, named by the template id
         "main_data": {"data_hash": main_data_hash_of(files), "files": main},
         "metadata_versions": [],
         "current_metadata_version": None,
@@ -215,10 +244,13 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "events": [],
     }
     if METADATA_ID in described:
-        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now))
+        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files)))
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
+    if recipe_copy:
+        add_event(register, EVENT_RECIPE_COPY, now, recipe_sha256=recipe_copy.get("sha256"), kept=bool(recipe_copy.get("stored")),
+                  detail=f"the template {recipe_id} was imported into this session as one flat file, the session's own copy (taken {str(recipe_copy.get('taken_at') or now)[:10]})")
     kept = [t for t, rec in main.items() if rec.get("stored")] + ([METADATA_ID] if (current_metadata(register) or {}).get("stored") else [])
     if kept:
         _event_data_kept(register, kept, now)
@@ -241,13 +273,13 @@ def note_stored(register: dict, intake: Mapping | None, now: str | None = None) 
     marked = []
     for table, rec in ((register.get("main_data") or {}).get("files") or {}).items():
         noted = (intake or {}).get(table) or {}
-        if not rec.get("stored") and noted.get("store_path") and noted.get("sha256") == rec.get("sha256"):
-            rec["stored"], rec["store_path"] = True, noted["store_path"]
+        if not rec.get("stored") and noted.get("copy_path") and noted.get("sha256") == rec.get("sha256"):
+            rec["stored"], rec["copy_path"] = True, noted["copy_path"]
             marked.append(table)
     meta = current_metadata(register)
     noted = (intake or {}).get(METADATA_ID) or {}
-    if meta is not None and not meta.get("stored") and noted.get("store_path") and noted.get("sha256") == meta.get("sha256"):
-        meta["stored"], meta["store_path"] = True, noted["store_path"]
+    if meta is not None and not meta.get("stored") and noted.get("copy_path") and noted.get("sha256") == meta.get("sha256"):
+        meta["stored"], meta["copy_path"] = True, noted["copy_path"]
         marked.append(METADATA_ID)
     if marked:
         _event_data_kept(register, marked, now)
@@ -262,10 +294,11 @@ def current_metadata(register: dict) -> dict | None:
 
 def note_metadata(register: dict, files: Mapping, now: str | None = None, *, source: str | None = None, intake: Mapping | None = None) -> bool:
     """Record a change of the metadata file: when the metadata of `files` differs from the current version a new version and a `metadata_update` event are added (the session, its audits
-    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. The rules of the update itself (ids checked again, steps applied again,
-    steps set aside) are slice S6 and are not here."""
+    and its steps stay: the metadata is the part that is updated, M723 to M726). Returns True when something was recorded. A metadata of the same bytes as a version the session already has
+    makes that version current again (S7). The rules of the update itself (the ids checked, the steps applied again, re-measured or set aside) are `app/modules/metadata_update.py` (S7)."""
     now = now or now_iso()
     cur = current_metadata(register)
+    sharing = metadata_tables(files)
     if METADATA_ID not in files:
         if cur is None or cur.get("sha256") is None:
             return False
@@ -275,25 +308,34 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
     versions = register.setdefault("metadata_versions", [])
-    version_id = f"m{len(versions) + 1}"
-    versions.append(_metadata_record(version_id, new, now))
+    # S7: the same bytes are the same version. A view that reads a metadata the session already had (a reload reads the recipe's own file again, a Restore reads the copy of the
+    # version its save was made on) makes that version current again, with an event, instead of a new version of the same file (PROVISIONAL, the builder's).
+    known = next((v for v in versions if new["sha256"] and v.get("sha256") == new["sha256"]), None)
+    if known is not None:
+        if new.get("copy_path") and not known.get("copy_path"):
+            known["stored"], known["copy_path"] = True, new["copy_path"]
+        known["tables"] = sharing
+        version_id = known["id"]
+    else:
+        version_id = f"m{len(versions) + 1}"
+        versions.append(_metadata_record(version_id, new, now, sharing))
     register["current_metadata_version"] = version_id
+    # D-1017: never silent: which version, why, and what it changes (the tables that read the metadata are built again; the steps are applied again by HOME, event `steps_reapplied`)
+    where = source_words(new.get("source")) if new["sha256"] else "the metadata file is gone"
+    file_now = f"{new.get('original_name') or 'no file'} ({new.get('date') or 'no date'})"
+    why = (f"the metadata read now has the same bytes as version {version_id} ({file_now}), so {version_id} is the metadata of the session again; it was {where}"
+           if known is not None else f"a new metadata file, {file_now}, {where}")
     add_event(register, "metadata_update", now, **{"from": cur.get("id") if cur else None, "to": version_id,
-                                                  "old_sha256": cur.get("sha256") if cur else None, "new_sha256": new["sha256"]})
+                                                  "old_sha256": cur.get("sha256") if cur else None, "new_sha256": new["sha256"],
+                                                  "same_bytes_as": version_id if known is not None else None, "why": why,
+                                                  "tables_rebuilt": [METADATA_ID] + sharing})
     return True
 
 
-def note_recipe(register: dict, recipe_sha256: str, now: str | None = None) -> bool:
-    """Record a new hash of the recipe file set (the recipe of the same name was edited). Returns True when something was recorded."""
-    if not recipe_sha256 or register.get("data_analysis_recipe_sha256") == recipe_sha256:
-        return False
-    seen = register.setdefault("recipe_sha256_seen", [])
-    old = register.get("data_analysis_recipe_sha256")
-    register["data_analysis_recipe_sha256"] = recipe_sha256
-    if recipe_sha256 not in seen:
-        seen.append(recipe_sha256)
-    add_event(register, "recipe_change", now, old_sha256=old, new_sha256=recipe_sha256)
-    return True
+def copy_record(register: Mapping) -> dict | None:
+    """The record of the session's flat copy of its template (W2), or None when the register has none."""
+    rec = register.get("recipe_copy")
+    return dict(rec) if isinstance(rec, Mapping) else None
 
 
 def start_audit(register: dict, now: str | None = None, name: str | None = None) -> dict:
@@ -401,7 +443,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     elif expected != 0:
         raise StaleRegister(f"The session {session_dir.name} is no longer on disk (this write was made on revision {expected}).")
     out = {**register, "revision": expected + 1, "last_used": now_iso()}      # `last_used`: when the register was last written (the panel of later slices sorts and warns by it)
-    tmp = session_dir / f".{REGISTER_FILE}.{uuid.uuid4().hex}.tmp"
+    tmp = session_dir / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
     try:
         tmp.write_text(json.dumps(out, indent=2))
         os.replace(tmp, path)
@@ -446,17 +488,26 @@ def registers_of_recipe(root: Path, recipe_id: str, skipped: list | None = None)
         if register is None or register.get("data_analysis_recipe_id") != recipe_id:
             continue
         found.append(register)
-    found.sort(key=lambda r: (r.get("events") or [{}])[-1].get("at", "") or r.get("created_at", ""), reverse=True)
+    found.sort(key=lambda r: sort_key((r.get("events") or [{}])[-1].get("at", "") or r.get("created_at", "")), reverse=True)
     return found
 
 
-def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None) -> list[dict]:
+def copy_content_of(register: Mapping) -> str | None:
+    """The content hash of the register's own copy of its template (`recipe_copy.content_sha256`, comments ignored: D-0979), or None when the register records none."""
+    return ((register.get("recipe_copy") or {}).get("content_sha256")) or None
+
+
+def find_registers(root: Path, recipe_id: str, main_data_hash: str, skipped: list | None = None, content_sha256: str | None = None) -> list[dict]:
     """The registers under `root` (the sessions folder) of this recipe on this main data, the one touched last first.
+
+    D-1062: a session is ONE template content plus ONE set of main data. With `content_sha256` only the registers whose copy of the template has that content are handed out (a register that
+    records no content is not: it is never taken for the template as it is now). Without it the content is not asked (the session list, the callers that have no template at hand).
 
     A folder that cannot be read, that holds a file of another format or whose recorded id is not its folder name is never handed out. It is not skipped in silence: when `skipped` is a
     list, each one is added to it as `{"session_id": folder name, "reason": plain line}` so that the caller can tell the user (the session panel lists them too).
     """
-    return [r for r in registers_of_recipe(root, recipe_id, skipped) if (r.get("main_data") or {}).get("data_hash") == main_data_hash]
+    return [r for r in registers_of_recipe(root, recipe_id, skipped) if (r.get("main_data") or {}).get("data_hash") == main_data_hash
+            and (content_sha256 is None or copy_content_of(r) == content_sha256)]
 
 
 def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:
@@ -478,3 +529,95 @@ def found_on_disk(earlier: dict, now_files: Mapping) -> list[dict]:
             continue
         out.append({"table": table, "recorded": dict(recorded[table]), "found": dict(found)})
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The index of the sessions (S3). NEVER THE TRUTH: the registers are. A missing, corrupt, older or stale index is rebuilt from them.
+# ----------------------------------------------------------------------------------------------------------------------
+
+INDEX_FILE = "index.json"
+INDEX_FORMAT = 1      # PROVISIONAL
+
+
+def index_path(root: Path) -> Path:
+    return Path(root) / INDEX_FILE
+
+
+def folder_size(folder: Path) -> int:
+    """The bytes of every file under `folder` (a file that vanishes while it is counted counts 0)."""
+    total = 0
+    for path in Path(folder).rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _index_entry(register: Mapping, folder: Path, size: int) -> dict:
+    main = register.get("main_data") or {}
+    return {"revision": int(register.get("revision") or 0), "recipe_id": register.get("data_analysis_recipe_id", ""),
+            "main_data_hash": main.get("data_hash", ""), "label": register.get("label", ""), "last_used": register.get("last_used", ""),
+            "created_at": register.get("created_at", ""), "metadata_version": register.get("current_metadata_version"), "size": size}
+
+
+def read_index(root: Path) -> dict | None:
+    """The index on disk, or None when it is missing, unreadable, not a mapping, of another format number or without its `sessions` mapping. No error: the caller rebuilds it."""
+    try:
+        data = json.loads(index_path(root).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT or not isinstance(data.get("sessions"), dict):
+        return None
+    return data
+
+
+def build_index(root: Path, previous: dict | None = None, skipped: list | None = None) -> dict:
+    """The index of the registers under `root`, made by reading them. An entry of `previous` is reused only when its revision equals the register's AND it holds a size (the size is the
+    slow part: a walk of the folder). A folder with no register, with a refused or unreadable one, is not in the index; with `skipped` a list it is added as in `find_registers`."""
+    old = (previous or {}).get("sessions") or {}
+    sessions: dict = {}
+    root = Path(root)
+    if root.exists():
+        for folder in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            try:
+                register = read_register(folder)
+            except Exception as exc:
+                if skipped is not None:
+                    skipped.append({"session_id": folder.name, "reason": str(exc) or type(exc).__name__})
+                continue
+            if register is None:
+                continue
+            kept = old.get(folder.name)
+            if isinstance(kept, dict) and kept.get("revision") == int(register.get("revision") or 0) and isinstance(kept.get("size"), int):
+                size = kept["size"]
+            else:
+                size = folder_size(folder)
+            sessions[folder.name] = _index_entry(register, folder, size)
+    return {"format": INDEX_FORMAT, "sessions": sessions}
+
+
+def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True) -> dict:
+    """The index made right now from the registers; written to `index.json` when it differs from the one on disk (atomic). Never raises for a file that cannot be written: the index is
+    for speed and for the maintenance views; the in-memory result is the answer and `index_write_problem` is None or one plain line.
+
+    Returns the index; the key `index_write_problem` is added to it (not stored) so that the caller can tell the user (D-0050)."""
+    previous = read_index(root)
+    index = build_index(root, previous, skipped)
+    problem = None
+    if write and previous != index:
+        tmp = Path(root) / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
+        try:
+            tmp.write_text(json.dumps(index, indent=2))
+            os.replace(tmp, index_path(root))
+        except OSError as exc:
+            problem = f"The index of the sessions could not be written ({exc.strerror or exc}); it is rebuilt from the sessions each time."
+        finally:
+            tmp.unlink(missing_ok=True)
+    return {**index, "index_write_problem": problem}
+
+
+def sessions_of(index: Mapping, recipe_id: str, main_data_hash: str) -> list[str]:
+    """The session ids the index lists for this recipe on this main data. The index can be stale: the register is read before it is used."""
+    return sorted(sid for sid, e in (index.get("sessions") or {}).items() if e.get("recipe_id") == recipe_id and e.get("main_data_hash") == main_data_hash)

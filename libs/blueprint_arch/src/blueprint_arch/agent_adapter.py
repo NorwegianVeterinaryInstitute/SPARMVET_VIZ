@@ -22,7 +22,6 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-076
 # @end_deps
 
-import fcntl
 import json
 import os
 import subprocess
@@ -31,6 +30,11 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
+
+try:                                    # the agent's one-turn-at-a-time lock is a POSIX file lock; Windows has no fcntl and the module must still import (the app imports DisabledAdapter at start)
+    import fcntl
+except ImportError:                     # pragma: no cover - Windows
+    fcntl = None                        # type: ignore[assignment]
 
 
 @dataclass
@@ -384,6 +388,8 @@ def make_adapter(
         return DisabledAdapter("Blueprint agent backend is set to 'disabled'.")
 
     if backend == "claude_cli":
+        if fcntl is None:
+            return DisabledAdapter("The Claude CLI agent needs a POSIX system (it locks a file for each turn); it is not available on this system.")
         try:
             return ClaudeCliAdapter(
                 project_root=project_root,

@@ -39,13 +39,13 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE_ID = "1_test_data_ST22_dummy"
-PIPELINES = ROOT / "config" / "data_analysis_recipes" / "pipelines"
+PIPELINES = ROOT / "testing" / "recipes"
 
 
 class World:
     def __init__(self, root: Path):
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(PIPELINES, ROOT / "assets" / "test_data")
+        self.orch = DataOrchestrator(PIPELINES)
         self.loaded = load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml")
         self.graph = build_graph(self.loaded.raw)
         self.plans = compose_plan_book(self.orch, RECIPE_ID, self.loaded, self.graph)

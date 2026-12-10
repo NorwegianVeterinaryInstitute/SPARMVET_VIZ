@@ -88,8 +88,8 @@ def test_the_gate_needs_the_engine_coverage_and_a_recipe_checked_without_it_is_n
 # -- the checker with the real tables ------------------------------------------------------------------------------------------------
 
 def recipe(**changes):
-    raw = minimal_recipe("r", schemas={"A": minimal_schema("assets/test_data/a.tsv", {"sample_id": "String", "v": "Float64"}, entity_key="sample_id",
-                                                         tier1=[{"action": "polars_head", "n": 5}])},
+    raw = minimal_recipe("r", schemas={"A": minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id",
+                                                         tier1=[{"action": "polars_head", "n": 5}], label='a')},
                          plots={"p": minimal_plot("A", {"x": "v"}, [{"name": "geom_point"}])})
     for key, value in changes.items():
         raw[key] = value
@@ -202,17 +202,17 @@ class World:
         for name in ("A", "B"):
             (self.data / f"{name}.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\ns3\t3\n")
         head1 = [{"action": "polars_head", "n": 2}]
-        schemas = {name: minimal_schema(str(self.data / f"{name}.tsv"), {"sample_id": "String", "v": "Int64"}, entity_key="sample_id",
-                                       tier1=head1, tier2=head1) for name in ("A", "B")}
+        schemas = {name: minimal_schema({"sample_id": "String", "v": "Int64"}, entity_key="sample_id",
+                                       tier1=head1, tier2=head1, label=Path(str(self.data / f"{name}.tsv")).stem) for name in ("A", "B")}
         raw = minimal_recipe("w", schemas=schemas, joins={"AB": minimal_join(["A", "B"], [])},
                              plots={"pa": minimal_plot("A", {"x": "v"}), "pb": minimal_plot("B", {"x": "v"})})
         for key in drop:
             raw.pop(key, None)
         if edit:
             edit(raw)
-        write_recipe(self.recipes / "w.yaml", raw)
+        write_recipe(self.recipes / "w.yaml", raw, data={"A": "A.tsv", "B": "B.tsv"})      # W5: the files are listed, the recipe names none
         clear_data_analysis_recipe_cache()
-        self.orchestrator = DataOrchestrator(self.recipes, self.data)
+        self.orchestrator = DataOrchestrator(self.recipes, example_base=self.data)
         self.anchors = root / "anchors"
         self.anchors.mkdir()
 

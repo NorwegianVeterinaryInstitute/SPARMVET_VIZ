@@ -1,0 +1,95 @@
+"""The list of the sessions of the template the user chose (D-1058; D-1057, D-1059, D-1062). Pure: no Shiny, no I/O except what the objects handed in do.
+
+@deps
+provides: function:pending, function:rows_for, function:row_lines, constant:TITLE, constant:CONTINUE_WORDS, constant:NEW_WORDS, constant:OLDER_WORDS
+consumes: app/modules/session_register.py (copy_content_of), app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
+consumed_by: app/handlers/session_list_handlers.py, app/handlers/example_data_handlers.py, app/tests/test_session_choice.py
+doc: .claude/knowledge/decision_ledger.md (D-1058, D-1057, D-1059, D-1062), .claude/rules/ui_implementation_contract.md (12d)
+@end_deps
+
+When the user chooses a template and sessions of that template exist, HOME lists them before any data is loaded: "Continue this session" (it runs on its own data and its own
+copy of the template, by the Restore of the session panel) or "Start a new session with data I choose". Nothing is opened by itself. The list is shown while the view holds no data
+file of the template and the user did not choose to start a new session; it goes when either happens. A session whose copy was taken from another content of the template than the
+template has now is marked (D-1062: a changed template is another session, the old one stays). Every word is PROVISIONAL.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Mapping
+
+TITLE = "Sessions of this template"
+INTRO = "Nothing is loaded yet. Continue a session (it runs on its own data and its own copy of the template), or start a new one with data you choose."
+CONTINUE_WORDS = "Continue this session"
+NEW_WORDS = "Start a new session with data I choose"
+OLDER_WORDS = "made on an older version of this template: continuing runs its own copy"
+NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session Management panel."
+
+
+@dataclass(frozen=True)
+class SessionRow:
+    session_id: str
+    label: str
+    data: tuple            # "file (date)" for each main data file
+    metadata: str
+    steps: int
+    last_used: str         # "YYYY-MM-DD HH:MM" or ""
+    older_template: bool
+
+
+def _when(text: str) -> str:
+    """"2026-12-06T11:00:37+01:00" -> "2026-12-06 11:00": the minute is enough for a person."""
+    return (text or "")[:16].replace("T", " ")
+
+
+def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_id: str, template_content: str) -> tuple[list[SessionRow], int]:
+    """`(rows, not_openable)`: the sessions of `recipe_id` the user can continue, newest first (the order of `sessions`), and how many of this template are refused (a session
+    with `legacy_problem`: another format or app version; they are in the session panel with their Delete button). A row is marked older when its register records a copy
+    content and the template now has another one; a register that records none, or a template that cannot be read now (`template_content` ""), is not marked."""
+    from app.modules import session_register as sr
+    rows: list[SessionRow] = []
+    refused = 0
+    for s in sessions:
+        if s.get("data_analysis_recipe_id") != recipe_id:
+            continue
+        if s.get("legacy_problem"):
+            refused += 1
+            continue
+        sid = s["session_id"]
+        recorded = sr.copy_content_of(registers.get(sid) or {}) or ""
+        rows.append(SessionRow(session_id=sid, label=(s.get("label") or "").strip() or sid, data=tuple(s.get("data_names") or ()),
+                               metadata=s.get("metadata_version") or "", steps=int(s.get("step_count") or 0), last_used=_when(s.get("latest_t3_saved_at") or s.get("last_used") or ""),
+                               older_template=bool(recorded and template_content and recorded != template_content)))
+    return rows, refused
+
+
+def row_lines(row: SessionRow) -> list[str]:
+    """The plain lines of one row: the label, the data files with their dates, the metadata version, the number of audit steps, when it was last used, and the mark."""
+    lines = [row.label,
+             "Data: " + ("; ".join(row.data) if row.data else "none recorded"),
+             (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
+             f"Audit steps: {row.steps}",
+             f"Last used: {row.last_used or 'not recorded'}"]
+    if row.older_template:
+        lines.append(OLDER_WORDS[0].upper() + OLDER_WORDS[1:] + ".")
+    return lines
+
+
+def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True) -> tuple[list[SessionRow], int]:
+    """`(rows, not_openable)` to list NOW for the chosen template, or `([], 0)`: nothing to list. The list is for the user to answer, so it stays while the view holds no data file of
+    the template and the user did not choose "start a new session"; it never shows with no sessions folder, in a pipeline deployment (its data is handed in, W6), or when the sessions
+    are not enabled in this deployment (`enabled`). Reads the registers of the sessions of this template, writes nothing."""
+    if (not enabled or not recipe_id or session_manager is None or not getattr(session_manager, "writable", False) or orchestrator is None
+            or getattr(orchestrator, "pipeline_data", None) is not None or orchestrator.session_files(recipe_id) or orchestrator.new_session_chosen(recipe_id)):
+        return [], 0
+    from app.modules import recipe_copy as rc
+    sessions = [s for s in session_manager.list_all_sessions() if s.get("data_analysis_recipe_id") == recipe_id]
+    if not sessions:
+        return [], 0
+    registers = {}
+    for s in sessions:
+        try:
+            registers[s["session_id"]] = session_manager.read_register(s["session_id"])
+        except Exception:      # noqa: BLE001 - a register that cannot be read gives no mark, never hides the session
+            registers[s["session_id"]] = None
+    rows, refused = rows_for(sessions, registers, recipe_id, rc.template_content_sha256(orchestrator, recipe_id))
+    return (rows, refused) if rows else ([], 0)

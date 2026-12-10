@@ -8,12 +8,14 @@ info:
     Counts the rows of each category. Use it to compare how many isolates fall in each group; the fill splits each
     bar by a second category.
   submission_date: '2026-04-10'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/barplot.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 100 rows and 4 columns (id, species, amr_class, value).
-    source: {type: local_tsv, path: ./assets/gallery_data/bar_simple/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

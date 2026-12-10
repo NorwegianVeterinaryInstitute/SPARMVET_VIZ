@@ -1,0 +1,36 @@
+# The data a pipeline hands to the app (slice W6; D-0974, D-0976, D-1007, D-1022). It has the form of a template's example-data file: the recipe it is for (recipe_id) and,
+# per table, the file and an optional comment. Named by the deployment testing/deployments/pipeline_test.yaml (key pipeline_data; the environment variable
+# SPARMVET_PIPELINE_DATA overrides it for one run). HOME copies every file listed here into a session, with no question; one file missing and nothing is imported.
+# Paths are relative to the project root (PROVISIONAL, as for the example data). This file simulates what a pipeline run writes: here it is written by hand.
+recipe_id: 1_test_data_ST22_dummy
+tables:
+  Summary:
+    path: ./testing/data/by_dataset_id/Summary.tsv
+  Summary_quality:
+    path: ./testing/data/by_dataset_id/Summary_quality.tsv
+  Quality_metrics:
+    path: ./testing/data/by_dataset_id/Quality_metrics.tsv
+  FastP:
+    path: ./testing/data/by_dataset_id/FastP.tsv
+  Quast:
+    path: ./testing/data/by_dataset_id/Quast.tsv
+  Bracken:
+    path: ./testing/data/by_dataset_id/Bracken.tsv
+  ResFinder:
+    path: ./testing/data/by_dataset_id/ResFinder.tsv
+  PlasmidFinder:
+    path: ./testing/data/by_dataset_id/PlasmidFinder.tsv
+  MLST:
+    path: ./testing/data/by_dataset_id/MLST.tsv
+  VirulenceFinder:
+    path: ./testing/data/by_dataset_id/VirulenceFinder.tsv
+  QA_year_types:
+    path: ./testing/data/by_dataset_id/QA_year_types.tsv
+  QA_aggregated_no_key:
+    path: ./testing/data/by_dataset_id/QA_aggregated_no_key.tsv
+  metadata_schema:
+    path: ./testing/data/by_dataset_id/metadata_schema.tsv
+  APEC_STEC_virulence_genes:
+    path: ./testing/data/by_dataset_id/APEC_STEC_virulence_genes.tsv
+  AMR_phenotype_reference:
+    path: ./testing/data/by_dataset_id/AMR_phenotype_reference.tsv

@@ -12,6 +12,7 @@ import yaml
 import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
+from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_check import spec as recipe_spec
 
 # The names of a column that the bootstrapper marks `is_entity_id` (PROVISIONAL, as before: by name, the author corrects it).
@@ -101,8 +102,8 @@ class DataAnalysisRecipeBootstrapper:
 
     @staticmethod
     def source_path(path) -> str:
-        """The path a recipe names a data file by: relative to the project (the working folder) when the file is inside it,
-        else absolute (the recipe checker refuses an absolute path, so the author must move the file into the project)."""
+        """The path the example-data file names a data file by (W5: never the recipe, D-0967, D-1022): relative to the project (the working folder) when
+        the file is inside it, else absolute (the example-data file refuses an absolute path, PA01, so the author must move the file into the project)."""
         resolved = Path(path).resolve()
         try:
             return str(resolved.relative_to(Path.cwd().resolve()))
@@ -116,7 +117,7 @@ class DataAnalysisRecipeBootstrapper:
         return any(self._sanitize_name(col) in ENTITY_ID_NAMES for col in header)
 
     @staticmethod
-    def table_block(recipe_id: str, table_id: str, source_path: str, label: str, entity_id: bool = False, metadata: bool = False) -> Dict[str, Any]:
+    def table_block(recipe_id: str, table_id: str, label: str, entity_id: bool = False, metadata: bool = False) -> Dict[str, Any]:
         """The table entry of the master recipe: the keys in the order of the specification, the two files included.
 
         `entity_id`: the table declares an entity id, so it takes part in the completion of the ids and states what an added line means (the starting
@@ -125,7 +126,7 @@ class DataAnalysisRecipeBootstrapper:
         marker (E06), and the ids of the tables of one run are distinct."""
         block: Dict[str, Any] = {
             "ui_label": label,
-            "source": {"type": "local_tsv", "path": source_path},
+            "source": {"type": "local_tsv"},      # W5 (D-0967): the recipe names no data file; the example-data file does
             # No default for missing values (spec 7.3): the author states what means missing in this file
             "null_values": [],
             "strip": False,
@@ -180,6 +181,7 @@ class DataAnalysisRecipeBootstrapper:
         fragments_dir.mkdir(parents=True, exist_ok=True)
 
         datasets_config = {}
+        listed: Dict[str, str] = {}      # W5: {table: path} of the example-data file written next to the recipe
 
         for tsv_p in tsv_paths:
             dataset_id = self._sanitize_name(tsv_p.stem)
@@ -187,8 +189,8 @@ class DataAnalysisRecipeBootstrapper:
 
             # Add to master config
             datasets_config[dataset_id] = self.table_block(
-                data_analysis_recipe_id, dataset_id, self.source_path(tsv_p), dataset_id.replace('_', ' ').capitalize(),
-                entity_id=self.declares_entity_id(tsv_p))
+                data_analysis_recipe_id, dataset_id, dataset_id.replace('_', ' ').capitalize(), entity_id=self.declares_entity_id(tsv_p))
+            listed[dataset_id] = self.source_path(tsv_p)
 
         # Write Master Data Analysis Recipe
         master_data_analysis_recipe: Dict[str, Any] = {
@@ -209,8 +211,8 @@ class DataAnalysisRecipeBootstrapper:
             meta_id = self._sanitize_name(metadata_path.stem)
             self.write_table_files(fragments_dir, meta_id, metadata_path, [])
             master_data_analysis_recipe["metadata_schema"] = self.table_block(
-                data_analysis_recipe_id, meta_id, self.source_path(metadata_path), "Metadata",
-                entity_id=self.declares_entity_id(metadata_path), metadata=True)
+                data_analysis_recipe_id, meta_id, "Metadata", entity_id=self.declares_entity_id(metadata_path), metadata=True)
+            listed["metadata_schema"] = self.source_path(metadata_path)
 
         master_data_analysis_recipe["joins"] = {}
         master_data_analysis_recipe["analysis_groups"] = {}
@@ -218,5 +220,7 @@ class DataAnalysisRecipeBootstrapper:
         master_file = data_analysis_recipe_dir / f"{data_analysis_recipe_id}.yaml"
         with open(master_file, 'w') as f:
             yaml.safe_dump(master_data_analysis_recipe, f, sort_keys=False)
+        # W5 (D-0967, D-1022): the files the recipe was bootstrapped from are its example data, named in `<id>.data.yaml` next to it
+        example_data_file_of(master_file).write_text(example_data_text(data_analysis_recipe_id, listed), encoding="utf-8")
 
         return master_file

@@ -3,7 +3,7 @@
 Before S1 a data file that changed on disk (a Data Import) while audit steps were in the view left the steps in the view and the next save wrote them under the new data's key
 (the known gap this file used to pin, RAN on 2026-11-28). Now the view moves to ANOTHER session (the register of the recipe on the data now on disk), the steps of the session it
 left are set aside under its id, the view starts with none, and a save is addressed to the session the view is on: nothing of the old data can be written under the new. A change of
-the METADATA only is the same session: the steps stay (the metadata is updatable, M723 to M726); an edit of the recipe of the same name is recorded in the same session.
+the METADATA only is the same session: the steps stay (the metadata is updatable, M723 to M726); an edit of the template of the same name does not change the session (W2: it keeps its copy).
 
 Mutation index (each seen failing):
   MUTATION L1  `_move_steps` returns the state with the steps (the old behaviour: the steps follow the data)
@@ -44,7 +44,16 @@ def _reasons(path):
 
 
 def _change_data(home):
-    home.world.data_file.write_text(home.world.data_file.read_text() + "z\t9\n")
+    """Other main data in the view, as a Data Import gives it (W5: the view reads only the session's copies, so a file changed at its place outside the app changes
+    nothing the view reads): the data file with one more line, copied in and read by its table."""
+    from app.modules import session_data
+    held = home.orchestrator.session_files("tiny")
+    table = next(t for t, f in held.items() if f.sha256 == session_data.sha256_of(home.world.data_file))
+    up = home.world.root / "upload" / f"changed_{len(list((home.world.root / 'upload').glob('*'))) if (home.world.root / 'upload').is_dir() else 0}.tsv"
+    up.parent.mkdir(parents=True, exist_ok=True)
+    up.write_text(home.world.data_file.read_text() + "z\t9\n")
+    stored, _ = session_data.put(home.orchestrator.intake_dir, up, up.name, ".tsv")
+    home.orchestrator.set_session_files("tiny", {**held, table: stored})
 
 
 def test_steps_do_not_follow_a_change_of_the_data_file(tmp_path, monkeypatch):
@@ -84,12 +93,12 @@ def test_the_steps_of_the_earlier_data_come_back_when_that_data_is_loaded_again(
     home = Home(tmp_path, monkeypatch)
     home.sync()
     first = _state(home)["session_id"]
-    original = home.world.data_file.read_text()
+    original = home.orchestrator.session_files("tiny")
     _put_steps(home, "made on the first data")
     _change_data(home)
     home.sync()
     assert _state(home)["audit_pipeline"] == []
-    home.world.data_file.write_text(original)       # the first data are loaded again
+    home.orchestrator.set_session_files("tiny", original)       # the first data are loaded again (the first session's own copies)
     home.sync()
     state = _state(home)
     assert state["session_id"] == first and [n["reason"] for n in state["audit_pipeline"]] == ["made on the first data"]
@@ -129,18 +138,43 @@ def test_a_change_of_the_metadata_only_keeps_the_session_and_the_steps(tmp_path,
     assert len(home.manager.list_all_sessions()) == 1
 
 
-def test_an_edited_recipe_of_the_same_name_is_recorded_in_the_same_session(tmp_path, monkeypatch):
+def test_an_edited_template_does_not_change_the_session_it_keeps_its_copy(tmp_path, monkeypatch):
+    """W2 (D-0954, D-0975, D-0958): the template of the same name is edited after the session was made: the view stays on the same session, runs ITS copy (the edit is not read),
+    the register records nothing about the template, and the steps stay."""
+    from app.modules import session_register as sr
     home = Home(tmp_path, monkeypatch)
     home.sync()
     first = _state(home)["session_id"]
     _put_steps(home, "kept")
-    from app.modules.session_manager import SessionManager
-    monkeypatch.setattr(SessionManager, "compute_data_analysis_recipe_sha256", staticmethod(lambda path: "e" * 64))
+    record = sr.copy_record(home.manager.read_register(first))
+    template = home.world.data_analysis_recipes_dir / "tiny.yaml"
+    template.write_text(template.read_text(encoding="utf-8").replace("info: {ui_label: Tiny}", "info: {ui_label: Tiny edited after the session was made}"), encoding="utf-8")
     home.sync()
     state = _state(home)
     assert state["session_id"] == first and state["audit_pipeline"]
     register = home.manager.read_register(first)
-    assert register["data_analysis_recipe_sha256"] == "e" * 64 and register["events"][-1]["kind"] == "recipe_change"
+    assert sr.copy_record(register) == record and not [e for e in register["events"] if e["kind"] == "recipe_change"]
+    assert "edited after" not in home.orchestrator.recipe_file("tiny").read_text(encoding="utf-8")
+    assert state["data_analysis_recipe_sha256"] == record["sha256"]
+
+
+def test_a_session_made_for_data_changed_on_disk_starts_from_the_template_as_it_is_now(tmp_path, monkeypatch):
+    """W2, D-1006: the view runs the copy of session A; the template is edited; then a data file changes on disk (other main data, no session yet): the new session B takes the
+    template as it is now, not A's copy, and the view runs B's copy. MUTATION W2-S1 (the sync keeps the old run for the new session) fails here."""
+    from app.modules import session_register as sr
+    home = Home(tmp_path, monkeypatch)
+    home.sync()
+    first = _state(home)["session_id"]
+    template = home.world.data_analysis_recipes_dir / "tiny.yaml"
+    template.write_text(template.read_text(encoding="utf-8").replace("info: {ui_label: Tiny}", "info: {ui_label: Tiny edited before the new data}"), encoding="utf-8")
+    _change_data(home)
+    home.sync()
+    second = _state(home)["session_id"]
+    assert second != first
+    copy_a, copy_b = (sr.copy_record(home.manager.read_register(s)) for s in (first, second))
+    assert copy_a["content_sha256"] != copy_b["content_sha256"]
+    assert "edited before the new data" in home.orchestrator.recipe_file("tiny").read_text(encoding="utf-8")
+    assert home.orchestrator.recipe_run("tiny").session_id == second
 
 
 # --- small point 3: the same recipe on the same main data reopens the same session, and the app says so once --------------------------------------
@@ -179,7 +213,11 @@ def test_more_than_one_session_of_the_same_recipe_and_data_is_an_error_told_plai
     sid = _state(first)["session_id"]
     from app.tests.register_seed import write_register
     reg = first.manager.read_register(sid)
-    write_register(first.manager, "s_20261128T100299_dddddd", {t: {"path": r["original_name"], "sha256": r["sha256"]} for t, r in reg["main_data"]["files"].items()}, recipe_id=reg["data_analysis_recipe_id"])
+    from app.modules import session_register as sr
+    other = write_register(first.manager, "s_20261128T100299_dddddd", {t: {"path": r["original_name"], "sha256": r["sha256"]} for t, r in reg["main_data"]["files"].items()}, recipe_id=reg["data_analysis_recipe_id"])
+    # D-1062: a session is one template CONTENT plus one set of main data, so the second register must hold the same content as the first to be "the same session"
+    other["recipe_copy"] = {**other["recipe_copy"], "content_sha256": reg["recipe_copy"]["content_sha256"]}
+    sr.write_register(first.manager.root / "s_20261128T100299_dddddd", other)
     again = Home(tmp_path, monkeypatch)
     again.sync()
     errors = again.texts("error")

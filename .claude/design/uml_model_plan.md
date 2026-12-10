@@ -42,8 +42,8 @@ about that space together. Diagram content, tags and exported filenames are unch
 diagram-by-diagram after reparenting (render check) and via `audit_uml_model.py` (0 violations)
 after saving.
 
-**Status column:** ✅ built and in `docs/UML/app.mdj` today (verified against the live project,
-2026-11-08 — every diagram listed below exists; `GALLERY`/`BLUEPRINT`/`TEST_LAB` use case and
+**Status column:** ✅ built and in `docs/UML/app.mdj` (verified against the live project,
+2026-11-08, recounted 2026-12-02: 44 diagrams, the table below lists the main ones and the HOME audit diagrams are in the sections further down; `GALLERY`/`BLUEPRINT`/`TEST_LAB` use case and
 component diagrams and their `COM-REACTIVE-*` counterparts were added 2026-11-07/08, after this
 table was first drafted, and are included here even though they weren't in the original row set).
 ⬜ not built — none currently; the table only lists diagrams that answer a question from this
@@ -60,12 +60,12 @@ section, so a planned-but-not-built diagram would show here, not in the "Later" 
 | C4-COMP-APP | Inside the Shiny app: which handler and module serves which user space? | C4 component | logical | ✅ |
 | **HOME** — what the user does, then the screen, then how it works | | | | |
 | UC-HOME | What can a user do, under which flag? | Use case | scenarios | ✅ |
-| UI-HOME | What is on the screen, what is each panel called in the code, and which flag shows it? | Wireframe | scenarios, for users and developers | ✅ |
-| C4-COMP-HOME | Which handler and module owns what on HOME? | C4 component | logical | ✅ |
+| UI-HOME | What is on the screen in Exploration as built today, what is each panel called in the code, and which flag shows it? (with UI-HOME-EXPLORATION and UI-HOME-AUDIT, redrawn 2026-12-02) | Wireframe | scenarios, for users and developers | ✅ |
+| C4-COMP-HOME | Which handler and module owns what on HOME (step bar, trial, audit log, session register, store, opening, lineage, audit places, ids)? Edges are imports, or "receives" when the object is injected | C4 component | logical | ✅ |
 | COM-REACTIVE | Which output reads which reactive value? (cause of the blank page and the sidebar bug). Direct reads found by a scan of the code | Flowchart | process | ✅ |
 | SEQ-LAUNCH | How are deployment, app features and data analysis recipe resolved, and what stops the app? | Sequence | process | ✅ |
 | SEQ-OPEN | Data analysis recipe to Raw stage, Result stage, plot, with the fingerprint checks — plain language, redrawn 2026-11-08 | Sequence | process, for users | ✅ |
-| SEQ-AUDIT | Exploration filter against Send to Audit and Apply; AS BUILT; drawn 2026-11-08 with the ADR-085/086 naming ("My view"), which is gone (D-0179, D-0180): to redraw to the place model (a step is written at a place, D-0662), see `.claude/design/home_audit_what_is_true_now.md` | Sequence | process, for users | ✅ |
+| SEQ-AUDIT | Exploration filter against an audit step: stage, Try, Confirm and add at each place, with the audit log (redrawn 2026-12-02 to the place model; no Send to Audit, Apply or My view) | Sequence | process, for users | ✅ |
 | SEQ-EXPORT | From click to bundle, with the key check | Sequence | process | ✅ |
 | STM-STAGE | When is a stored stage valid, rebuilt or removed? | State machine | process | ✅ |
 | **GALLERY** — what the user does, then the screen, then how it works | | | | |
@@ -88,6 +88,7 @@ section, so a planned-but-not-built diagram would show here, not in the "Later" 
 | DM-CONFIG | Deployment, app features, launch variables, precedence | Class | logical | ✅ |
 | DM-RECIPE | The data analysis recipe's own data model — Data schema, Join, Analysis group, Plot, Wrangling step | Class | logical | ✅ |
 | DM-KEYS-HOME-AUDIT | What is hashed from what, from the recipe files to the audit export; what each key protects, where it is checked; each box says BUILT, DECIDED not built (ledger number) or NOT DECIDED (added 2026-11-26) | Flowchart | logical, process | ✅ partial |
+| DM-SESSION | What is a session: the register, the main data records, metadata versions, audits, events, the stored copy (merged slices S1, S2, S4, S5, S8; added 2026-12-02) | Class | logical | ✅ |
 | REQ-CORE | Quality goals and the requirements that protect a correct result | SysML requirement | all | ✅ |
 
 **Later, not yet in this table** (from §3's original prose, still open): class diagrams of "the
@@ -172,8 +173,7 @@ untagged `WFText` child carrying the same name as the visible label. **Later:** 
 the core and of other platforms (DM-RECIPE, the data analysis recipe data model, done 2026-11-08
 below).
 
-**Diagram export:** all 30 diagrams exported to `docs/UML/diagrams/*.png` via
-`staruml_export_diagrams` (re-run after any diagram change; PNGs are not auto-synced).
+**Diagram export:** the model has 44 diagrams (2026-12-02). The PNGs in `docs/UML/diagrams/` were last exported when the model had 30 and are OUT OF DATE after the 2026-12-02 pass; they are to be exported again with the licence (the trial adds a watermark, ADR-096; `project:export-diagram-all-to-pngs` was not tested). PNGs are not auto-synced. **How the pictures are exported (2026-12-02, tried):** do NOT call `app.commands.execute("project:export-diagram-to-png", ...)` through `execute_script`: it opens a file dialog in StarUML, nothing answers it, and the MCP server then hangs until StarUML is closed or the dialog is dismissed by hand (this happened on 2026-12-02 and blocked StarUML). Safe ways: (1) by hand in StarUML, File > Export Diagram As > PNG, or Export All Diagrams > PNG into `docs/UML/diagrams/`; (2) `mcp__staruml__get_diagram_image_by_id` per diagram, which saves a PNG in the tool-results folder of the session that can be copied to `docs/UML/diagrams/<ID>_<Name>.png`. Names: `<ID>_<words of the name with underscores>`; the four pictures missing on 2026-12-02 are DM-KEYS-HOME-AUDIT, GALLERY-BUNDLE, UI-FRAME and DM-SESSION; `Main.png` and the older `HOME-AUDIT-CACHE_Original_cache_and_audit_cache.png` belong to diagrams that no longer exist under that name. Not done on 2026-12-02: the pictures are still the old ones.
 
 **Done (2026-11-08, issue #33):** moved UI-HOME's "Alerts" panel+text from the right sidebar
 (x=1170) to the left (x=20,y=690) — it had drifted: the actual code fix (notification_log moved
@@ -255,7 +255,7 @@ library raise site built a full `PipelineError` and then discarded it, raising a
 wired. Fixed at the library contract (`SPARMVET_Error` now carries the original `PipelineError`
 through the raise; `capture_entry()` reads it back), not by re-wiring symptoms. All 7 raise points
 now surface fix/who: VizFactory render (both the normal and Comparison Mode paths — the latter was
-found missing capture entirely, not just using an old pattern), T3 Apply's gatekeeper message and
+found missing capture entirely, not just using an old pattern), T3 Apply's gatekeeper message (history: the separate Apply is gone since FLOW-3, 2026-11-27; the gate is now the reason at "Confirm and add") and
 a session-ghost-save failure that used to fail silently, and the export bundle's error stub. This
 is exception plumbing inside handlers already drawn in `COM-REACTIVE-HOME`/`COM-REACTIVE-BLUEPRINT`
 — no new reactive wiring topology, so no diagram edits this round. `cross_cutting_concepts.md` and
@@ -309,7 +309,7 @@ scope (panel-level ids only? nav/accordion structure only?) before building it, 
 
 **Built (2026-11-26):** the names check (section 6b). Every named element that is not a view and not a diagram has a one-line name of at most 45 characters, or the tag `longname` with a reason; `app/tests/test_audit_uml_model.py` has a planted error for each rule.
 
-It checks names and links. It does not prove that the code runs in the order a sequence diagram shows; the tests do that.
+It checks names and links. It does not prove that the code runs in the order a sequence diagram shows; the tests do that. **It does not check that a box, an edge or a description is TRUE** (2026-12-02 review: it passed with 0 violations while C4-COMP-HOME and C4-COMP-BLUEPRINT held edges that no import backs, and docs that contradicted the code). Edges of the C4 component diagrams are checked by hand against the imports (`ast`); making that check a script is an open idea.
 
 ## 6. Working rules
 
@@ -368,6 +368,8 @@ a plain table instead of a forced-fit diagram.
 [arc42 sections](https://examples.arc42.org/sections/), [C4 model](https://c4model.com/), [C4 modelling guide](https://barkingiguana.com/writing/the-workshop-c4-modelling/), [Kruchten 4+1](https://arxiv.org/pdf/2006.04975), [views and viewpoints](https://btabok.iasaglobal.org/btabok_3/capability-descriptions/views-and-viewpoints/).
 
 ### History: diagrams of 2026-11-11 that are not in the model any more (records pass 2026-11-26)
+
+> **Current state (2026-12-02):** the paragraphs below up to the table "HOME filters and audit: status of every diagram" are HISTORY (they speak of "Send to Audit", "Apply", "My view", a pending step per plot). They are not the description of the app. The model was brought to the current app on 2026-12-02 (step bar, Try, Confirm and add per place, audit log, one plot area, session register DM-SESSION); the truth for HOME is `.claude/design/home_audit_what_is_true_now.md`. The status table that follows is also from 2026-11-11.
 
 > **HISTORICAL (2026-11-26):** `HOME-FILTER-FLOW`, `HOME-FILTER-MATRIX`, `HOME-FILTER-SCOPING` and `HOME-AUDIT-SCOPE` named in the next three paragraphs do NOT exist in `docs/UML/app.mdj` (checked by the UML builder, 2026-11-26); they are named here for the record only. They described "My view", the propagation dialog and plot scope, which the place model replaces (D-0662; `.claude/design/home_audit_what_is_true_now.md`). Do not redraw them: the diagrams that stand are `HOME-AUDIT-FLOW` and `UI-HOME-AUDIT` (see the table below).
 

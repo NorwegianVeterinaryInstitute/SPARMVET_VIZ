@@ -15,7 +15,7 @@ No Shiny import. If deleted: `gallery_index.json` cannot be rebuilt and the gall
 # @deps
 # provides: class:GalleryManager (check_examples, build_index, write_index, rebuild_index, sync_index, submit_example (no screen or script calls it; only libs/viz_gallery/tests/test_gallery_bundle.py does, and example_recipe.py shares its form with convert_gallery_examples.py), list_submissions), class:Examples, constant:RECIPE_FILE
 # consumes: libs/utils/src/utils/recipe_loader.py (check_recipe_file, load_recipe), libs/utils/src/utils/recipe_check.py (check_recipe, check_recipe_set), libs/utils/src/utils/legacy_keys.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, libs/viz_gallery/src/viz_gallery/example_recipe.py
-# consumed_by: app/modules/gallery_examples.py, assets/scripts/gallery_previews.py, assets/scripts/convert_gallery_examples.py, libs/viz_gallery/tests/test_gallery_bundle.py
+# consumed_by: app/modules/gallery_examples.py, assets/scripts/gallery_previews.py, libs/viz_gallery/tests/test_gallery_bundle.py
 # doc: .claude/design/recipe_format_spec.md (section 9)
 # @end_deps
 """
@@ -41,7 +41,7 @@ META_FILE = "example_meta.md"
 PREVIEW_FILE = "preview_plot.png"
 THUMB_FILE = "preview_thumb.png"
 INDEX_FILE = "gallery_index.json"
-CONVERT_HINT = "From the project root run: PYTHONPATH=. ./.venv/bin/python assets/scripts/convert_gallery_examples.py --only {name} --apply"
+OLD_FORM_HINT = "the app no longer converts it; write the example as a standard recipe (see an example in assets/gallery_data)"
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,7 @@ class GalleryManager:
             result = check_recipe_file(recipe_path, "gallery", file_stem=name, catalogs=catalogs)
             if "V01" in result.codes():
                 rejected[name] = ["the example is in the old gallery form (no spec_version). Fix: "
-                                  + CONVERT_HINT.format(name=name)]
+                                  + OLD_FORM_HINT]
             elif result.errors:
                 rejected[name] = [problem.text() for problem in result.errors]
             else:
@@ -215,7 +215,8 @@ class GalleryManager:
         return examples, "rewritten"
 
     def submit_example(self, name: str, data: pl.DataFrame, meta_markdown: str, taxonomy: Dict[str, str],
-                       plot_spec: dict, preview_path: str, description: str = "", *, catalogs: dict) -> str:
+                       plot_spec: dict, preview_path: str, description: str = "", *, catalogs: dict,
+                       contact: str = "", source_url: str = "") -> str:
         """Write a new example folder as a standard recipe and return its path.
 
         The recipe is checked before anything is written: a wrong taxonomy term or plot specification raises
@@ -233,9 +234,6 @@ class GalleryManager:
             raise ValueError(f"the name {name!r} gives no usable id. Fix: start the name with a letter")
         folder_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{slug}"
         target = self.gallery_dir / folder_name
-        if self.gallery_dir.is_absolute():
-            raise ValueError("the gallery folder is an absolute path, so the recipe could not name its data file. "
-                             "Fix: give the gallery folder relative to the project root")
         sample = data.head(100)
         staging = self.gallery_dir / f".{folder_name}.writing"
         staging.mkdir(parents=True)
@@ -244,9 +242,10 @@ class GalleryManager:
             fields, _ = data_contract(staging / DATA_FILE)
             recipe = example_recipe(
                 example_id=folder_name, label=name, description=description,
-                data_path=f"./{(target / DATA_FILE).as_posix()}", fields=fields, taxonomy=taxonomy,
+                fields=fields, taxonomy=taxonomy,
                 plot_id=slug, plot_spec=plot_spec, data_description=data_summary(staging / DATA_FILE),
-                plot_description=plot_summary(plot_spec), submission_date=datetime.now().strftime("%Y-%m-%d"))
+                plot_description=plot_summary(plot_spec), submission_date=datetime.now().strftime("%Y-%m-%d"),
+                contact=contact, source_url=source_url)
             result = check_recipe(recipe, "gallery", file_stem=folder_name, catalogs=catalogs)
             if not {"actions", "components"} <= result.coverage:
                 raise ValueError("the example was not checked against the actions and the plot components, so it cannot be called valid. "

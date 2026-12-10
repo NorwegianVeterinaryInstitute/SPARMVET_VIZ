@@ -29,6 +29,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from app.tests.example_data_page import auto_continue
 import yaml
 from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
@@ -40,11 +41,11 @@ from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
 
 REPO = Path(__file__).resolve().parents[2]
 PID = "phenotype_genome_length_fragmentation"
-RECIPES = REPO / "config/data_analysis_recipes/pipelines"
+RECIPES = REPO / "testing/recipes"
 PLOT_FILE_IN_RECIPES = Path("1_test_data_ST22_dummy/plots/phenotype_genome_length_dotplot.yaml")
 WRITTEN = 'position: "jitter", random_state: 0}'     # the shipped plot writes its seed (item 3 of SEED-HOLDS-1)
-LOCAL = "config/deployment/local/local.yaml"
-PIPELINE = "config/deployment/pipeline_test/pipeline_test.yaml"
+LOCAL = "testing/deployments/local.yaml"
+PIPELINE = "testing/deployments/pipeline_test.yaml"
 
 
 def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe_seed: int | None = None) -> str:
@@ -64,6 +65,10 @@ def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe
                                             f"plot_defaults:\n  random_state: {recipe_seed}\n  theme: theme_minimal\n"))
     text = (REPO / deployment).read_text()
     text, n = re.subn(r'(?m)^(\s*data_analysis_recipes:\s*).*$', lambda m: f'{m.group(1)}"{recipes}/"', text)
+    assert n == 1
+    # WHY: a session is the recipe on its data and keeps its own copy of the template (D-0999, W2): with the shared user_data
+    # folder the next scenario reopened the session of the one before and ran ITS copy, so the seed written here never arrived.
+    text, n = re.subn(r'(?m)^(\s*user_data:\s*).*$', lambda m: f'{m.group(1)}"{tmp_path / "user"}/"', text)
     assert n == 1
     staged = tmp_path / "deployment.yaml"
     staged.write_text(text)
@@ -205,6 +210,7 @@ def test_a_seed_written_in_the_recipe_holds_in_home_the_original_pane_and_the_ex
         shots, runs = [], []
         for _ in range(2):                     # two sessions: each would draw its own seed if HOME drew over the recipe
             context = browser.new_context()
+            auto_continue(context)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
             page = context.new_page()
             try:
                 open_phenotype_plot(page, url, choose_recipe=True)
@@ -233,6 +239,7 @@ def test_a_seed_written_in_the_recipe_holds_in_home_the_original_pane_and_the_ex
 def test_without_a_seed_in_the_recipe_every_place_uses_zero_and_two_sessions_show_the_same_arrangement(browser, tmp_path):
     with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', tmp_path), tmp_path) as url:
         page = browser.new_page()
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             open_phenotype_plot(page, url, choose_recipe=True)
             assert seed_line(page) == "seed 0, default (nothing written in the recipe)"
@@ -244,6 +251,7 @@ def test_without_a_seed_in_the_recipe_every_place_uses_zero_and_two_sessions_sho
             assert same_picture(reference, mine), "the original pane was drawn with another seed than the audited plot"
             # a second session shows the SAME arrangement: nothing is drawn per session any more
             other_context = browser.new_context()
+            auto_continue(other_context)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
             other = other_context.new_page()
             try:
                 open_phenotype_plot(other, url, choose_recipe=True)
@@ -270,6 +278,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
     with_audit.mkdir()
     with running_app("pipeline-exploration-simple", staged_deployment(PIPELINE, 'position: "jitter"}', simple), simple) as url:
         page = browser.new_page()
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             open_phenotype_plot(page, url, choose_recipe=False)
             assert page.locator("#home_mode").count() == 0, "this setup has no Audit mode"
@@ -279,6 +288,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
             page.close()
     with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', with_audit), with_audit) as url:
         page = browser.new_page()
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             open_phenotype_plot(page, url, choose_recipe=True)
             set_mode(page, "exploration")
@@ -294,6 +304,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
 def test_the_reshuffle_pin_reaches_home_and_the_export_in_audit_mode(browser, tmp_path):
     with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', tmp_path), tmp_path) as url:
         page = browser.new_page()
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             open_phenotype_plot(page, url, choose_recipe=True)
             exploration_before = drawn_picture(page, f"plot_group_{PID}")     # the recipe's plot, in Exploration
@@ -362,6 +373,7 @@ def test_a_recipe_default_seed_is_shown_holds_and_hides_reshuffle(browser, tmp_p
     not offered (a click would override the recipe's seed) and the export records it as the recipe default."""
     with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', tmp_path, recipe_seed=5), tmp_path) as url:
         page = browser.new_page()
+        auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
             open_phenotype_plot(page, url, choose_recipe=True)
             assert seed_line(page) == "seed 5, recipe default (plot_defaults)"

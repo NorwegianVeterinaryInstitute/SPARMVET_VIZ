@@ -4,6 +4,19 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-06] - sessions: a template lists its sessions and loads nothing; a session is template content plus data; the old session is kept; an imported bundle is a session (D-1053, D-1057 to D-1063)
+
+- **Choosing a template loads nothing by itself** (D-1057). HOME lists the sessions of the template ("Sessions of this template": "Continue this session", "Start a new session with data I choose", D-1058; `app/handlers/session_list_handlers.py`, `app/modules/session_choice.py`). The question "Replace it or continue" for example data follows when the user starts a new session.
+- 🔑 **The identity of a session** is one template CONTENT plus one set of main data (D-1062, it changes D-0999): a changed template on the same data is a new session. `SessionManager.find_session` and `session_register.find_registers` take `content_sha256`.
+- ⚠️ **"Start a new session on the new template" no longer deletes the old session** (D-1061, it replaces the delete part of D-1028); no data is carried over to the new session. The notice of a changed template is answered before anything is built or drawn from the changed template (D-1060).
+- **An imported reproducibility bundle becomes its own session** (D-1053): its recipe is the session's flat copy, its data files the session's own copies; nothing is written into the templates folder. The same bundle imported again says it is already a session here.
+- **The cgMLST template has no example data** and its pair table declares no entity id (D-1063, D-1057): it waits for an upload.
+- **Every deployment in `testing/deployments/` saves into `USER_DIRECTORY/`** (`user_data`; the templates in `config/deployment/` still say `sessions/`); the PDF form of the export report wraps long hashes and paths (`report_pdf_layout.lua`); a saved session name says "Name saved."; each panel shows ONE result line per action, replaced at the next action (`app/modules/result_lines.py`).
+- ⚠️ **Removed functions and fields:** `SessionManager.hand_over_to_intake`, the `keep=` argument of `delete_session`, the effect `_follow_existing` of `example_data_handlers` (a session is never followed by itself; `follow_example_session` stays for the data a pipeline hands over), the field `imported_recipe_path` of the bundle import result. New: `session_list_handlers`, `session_choice`, `result_lines`, `report_pdf_layout`, `orchestrator.choose_new_session`, `forget_chosen`.
+- Docs: `.claude/design/session_register.md` section 9r, `.claude/design/current_limits.md`, `docs/user_guide/audit_pipeline.qmd`, `docs/user_guide/understanding_your_export.qmd`.
+
+---
+
 ## [2026-12-01] - PLOT-FILES-PER-RECIPE: the recipe id is in the name of every stored table (branch `task/stored-files-per-recipe`; D-0771, ledger H-10 option a; the form is PROVISIONAL)
 
 - ⚠️ **The stored files were renamed.** `<table>.parquet`, `<table>__T2.parquet` and `<table>__T3_<plot>.parquet` are now `<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2.parquet` and `<recipe id>@<table>__T3_<plot>.parquet`, in `tables` and in `audit_tables`. One helper names them (`orchestrator.tier1_path_for`, `tier2_path_for`, `tier3_path_for`); every writer and reader uses it. The keys did not change, so the cache version is still 6. A recipe id or table id that holds `@` is refused in plain words.

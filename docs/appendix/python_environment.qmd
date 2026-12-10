@@ -3,8 +3,8 @@
 Before running any manual python scripts, modules, or tests from the command line, you must activate the virtual environment and ensure your paths are set correctly so that internal imports (`libs.utils`) resolve properly.
 
 ```bash
-# 1. Define the root of the Git repository
-ROOT="/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ"
+# 1. Define the root of the Git repository (run this from inside it)
+ROOT="$(git rev-parse --show-toplevel)"
 
 # 2. Activate the virtual environment
 source $ROOT/.venv/bin/activate

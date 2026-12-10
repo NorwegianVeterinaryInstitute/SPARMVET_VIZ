@@ -4,7 +4,8 @@ Her words: the log is "separate" (D-0576), "written automatically, in a specific
 output of a pipeline" (D-0592), and "the user / person utilizing the results MUST read that log" (D-0582). In a static deployment only a person who reads the
 logs can act on it (D-0585).
 
-One file per recipe in one folder, `<folder>/<recipe id>.id_log.yaml`: `format: 1` and a list `entries`. An entry of kind `checks` holds the report of the
+One file per SESSION in one folder, `<folder>/<session id>.id_log.yaml`, beside the audit log's folder (S9, decision 11; the session id is the stable id of the register, `session_register.md`):
+`format: 1` and a list `entries`. Every entry names the session (`session`) and the recipe (`recipe`); a session is one recipe on one main dataset, so the file never mixes recipes. An entry of kind `checks` holds the report of the
 checks (the numbers per table and the unmatched ids, the lines with no usable id), the date, the fingerprints of the recipe and of the data, and who wrote it
 (`automatic, no user`). An entry of kind `read` records that a person said "I have read this" (the button is in HOME, `app/modules/id_warning.py` calls `record_read`). An entry of kind `checks` is added when the recipe or the data fingerprint differs from the last `checks` entry of the file: opening the same recipe
 on the same data again adds nothing (the log is a record of states, not of visits). PROVISIONAL (an agent's choices, D-0613): the folder, the file name, the keys
@@ -55,14 +56,16 @@ def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def log_path(folder: Path, recipe_id: str) -> Path:
-    """The file of one recipe: `<folder>/<recipe id>.id_log.yaml`."""
-    return Path(folder) / f"{recipe_id}{FILE_SUFFIX}"
+def log_path(folder: Path, session_id: str) -> Path:
+    """The file of one session: `<folder>/<session id>.id_log.yaml`. A session id has only letters, digits and underscore (S1); anything else is refused, so a name cannot leave the folder."""
+    if not session_id or Path(session_id).name != session_id or session_id in (".", ".."):
+        raise ValueError(f"'{session_id}' is not a session id: the log of the ids is kept by the id of a session.")
+    return Path(folder) / f"{session_id}{FILE_SUFFIX}"
 
 
-def build_entry(report: IdReport, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, who: str = AUTOMATIC) -> Dict[str, Any]:
-    """The entry of kind `checks`: the date, who wrote it, the fingerprints of the recipe and of the data, the report."""
-    return {"kind": CHECKS, "when": when or _now(), "who": who, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+def build_entry(report: IdReport, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, who: str = AUTOMATIC, session_id: str = "") -> Dict[str, Any]:
+    """The entry of kind `checks`: the date, who wrote it, the session, the fingerprints of the recipe and of the data (the data fingerprint holds the metadata file too), the report."""
+    return {"kind": CHECKS, "when": when or _now(), "who": who, "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
             "ids": report.as_dict()}
 
 
@@ -71,7 +74,7 @@ def entry_text(entry: Dict[str, Any]) -> str:
     if entry["kind"] == READ:
         return f"{entry['when']}: {entry['who']} has read the log of the ids of '{entry['recipe']}' (recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]})."
     ids = entry["ids"]
-    head = [f"Log of the ids of '{entry['recipe']}', {entry['when']}, written by: {entry['who']}.",
+    head = [f"Log of the ids of '{entry['recipe']}' (session {entry.get('session') or 'none'}), {entry['when']}, written by: {entry['who']}.",
             f"Recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]}. Ids in the union of all the tables: {ids['ids_in_the_union']}. "
             f"Metadata: {'yes' if ids['has_metadata'] else 'none'}. Check of the equal sets after the completion: {ids['check_3']}."]
     for t in ids["tables"]:
@@ -129,7 +132,12 @@ def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
     """Add the entry of kind `checks` to the log of its recipe, unless the last `checks` entry says the same state (same recipe, same data): then nothing is
     added (`new` False, `written` True). When the folder cannot be written: the text is printed to the console and returned, `written` False, nothing raised."""
     text = entry_text(entry)
-    path = log_path(folder, entry["recipe"])
+    try:
+        path = log_path(folder, entry.get("session") or "")
+    except ValueError as exc:
+        problem = f"The log of the ids could not be written: {exc}"
+        print(f"[ids] {problem}\n{text}")
+        return LogOutcome(False, False, None, text, problem)
     try:
         log = read_log(path)
         checks = [e for e in log["entries"] if isinstance(e, dict) and e.get("kind") == CHECKS]
@@ -144,21 +152,21 @@ def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
         return LogOutcome(False, False, None, text, problem)
 
 
-def record_read(folder: Path, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None) -> LogOutcome:
-    """Record that a person has read the log of the ids of this recipe and data ("I have read this"). The button in HOME calls it. `who`
+def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None) -> LogOutcome:
+    """Record that a person has read the log of the ids of this session (its recipe and data) ("I have read this"). The button in HOME calls it. `who`
     is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries."""
     if not who or not who.strip() or who.strip() == AUTOMATIC:
         raise ValueError("A record that the log was read needs the name or the initials of the person who read it.")
-    entry = {"kind": READ, "when": when or _now(), "who": who.strip(), "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
+    entry = {"kind": READ, "when": when or _now(), "who": who.strip(), "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
     text = entry_text(entry)
-    path = log_path(folder, recipe_id)
     try:
+        path = log_path(folder, session_id)
         log = read_log(path)
         log["entries"].append(entry)
         _write_atomic(path, log)
         return LogOutcome(True, True, path, text)
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        problem = f"The record that the log was read could not be written to {path}: {exc}"
+        problem = f"The record that the log was read could not be written: {exc}"
         print(f"[ids] {problem}")
         return LogOutcome(False, False, None, text, problem)
 

@@ -17,8 +17,8 @@ def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
     from app.src.bootloader import bootloader
     orchestrator = DataOrchestrator(
         data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-        raw_data_dir=bootloader.get_location("raw_data"),
-        data_lookup=bootloader.data_lookup,
+        
+        
         imports_dir=bootloader.get_imports_dir(),
     )
     files = orchestrator.get_source_files(recipe_id)
@@ -33,12 +33,29 @@ def real_files(recipe_id: str) -> dict:
     return {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}
 
 
-def seed_register(sm, recipe_id: str, recipe_sha: str, files: dict, label: str = "", steps: list | None = None) -> str:
+def seed_register(sm, recipe_id: str, files: dict, label: str = "", steps: list | None = None, template: Path | None = None, kept: dict | None = None) -> str:
     """Write a register (and, with `steps`, one save) into the sessions folder of `sm`; returns its id. Two registers of one recipe on one main data are an error state of the app:
-    a test seeds at most one on the real data of the open recipe."""
+    a test seeds at most one on the real data of the open recipe.
+
+    W2, W4a: the register points to its flat copy of the template, kept in the session's own folder as the app keeps it (`recipe_copy`): the template of the test app (`template` None) or the one given (a test
+    of a session made on another version of the template). The save records the copy's hash.
+
+    `kept` (W4b): `{table: {"path", "sha256"}}` of tables the session holds a COPY of in its own folder (as an upload or the example data leaves them); the copy is made and the register
+    records `stored` and `copy_path` for them, so a Restore reads those tables from the session, as for a real session of a template that has example data."""
+    from app.modules import recipe_copy as rc
     from app.modules import session_register as sr
-    register = sr.new_register(recipe_id, recipe_sha, files, label=label)
+    from app.src.bootloader import bootloader
+    path = Path(template) if template is not None else Path(bootloader.get_location("data_analysis_recipes")) / f"{recipe_id}.yaml"
+    copy = rc.import_template(path, recipe_id) if path.is_file() else rc.FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")      # a recipe id with no template: a one-line copy
+    session_id = sr.new_session_id()
+    (sm.root / session_id).mkdir(parents=True, exist_ok=True)
+    record = rc.keep(sm.root / session_id, copy, sr.now_iso(), recipe_id)
+    intake = None
+    if kept:
+        from app.modules import session_data
+        intake = session_data.take_into_session(sm.root / session_id, {t: {"sha256": f["sha256"], "original_name": Path(f["path"]).name, "path": f["path"]} for t, f in kept.items()}, kept)
+    register = sr.new_register(recipe_id, copy.sha256, files, label=label, session_id=session_id, recipe_copy=record, intake=intake)
     sr.write_register(sm.root / register["session_id"], register)
     if steps:
-        sm.write_t3_ghost(register["session_id"], steps, {})
+        sm.write_t3_ghost(register["session_id"], steps, {}, recipe_sha256=copy.sha256)
     return register["session_id"]

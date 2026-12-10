@@ -8,12 +8,14 @@ info:
     Rank categories by a numeric value when category labels are long or numerous. The horizontal layout prevents
     x-axis label overlap and makes left-to-right reading natural.
   submission_date: '2026-05-03'
+  contact: https://github.com/evezeyl/SPARMVET_VIZ/issues
+  source_url: https://r-graph-gallery.com/barplot.html
 data_schemas:
   example:
     ui_label: Example data
     description: >-
       The data of this example: 5 rows and 2 columns (amr_class, mean_resistance).
-    source: {type: local_tsv, path: ./assets/gallery_data/bar_horizontal/example_data.tsv}
+    source: {type: local_tsv}
     null_values: []
     strip: true
     input_fields:

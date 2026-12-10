@@ -44,9 +44,8 @@ default_app_features: pipeline-static
 project_root: "/data/sparmvet/amr_pipeline/"
 
 locations:
-  raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  user_data: "sessions/"
+  user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
 
 runtime:
@@ -67,9 +66,8 @@ default_app_features: pipeline-static
 project_root: "/tmp/sparmvet_irida_cache/"
 
 locations:
-  raw_data:      "inputs/"
   data_analysis_recipes:     "data_analysis_recipes/"
-  user_data: "sessions/"
+  user_data: "USER_DIRECTORY/"
   gallery:       "gallery/"
 
 irida:
@@ -104,7 +102,7 @@ The app looks for a deployment in this order — the first match wins:
 1. Environment variable:   SPARMVET_DEPLOYMENT=/path/to/deployment.yaml
 2. User home:              ~/.sparmvet/deployment.yaml
 3. System-wide:            /etc/sparmvet/deployment.yaml
-4. Developer fallback:     config/deployment/local/local.yaml  (repo only)
+4. Developer fallback:     testing/deployments/local.yaml  (repo only)
 ```
 
 An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. Galaxy and IRIDA set `SPARMVET_DEPLOYMENT` automatically via their wrapper mechanisms. A developer working in the repository uses the fallback without any setup.
@@ -133,6 +131,8 @@ Galaxy wraps interactive tools using an XML tool definition. For each pipeline, 
 ```
 
 The same Docker image is used for all pipelines. Only the `SPARMVET_DEPLOYMENT` value differs between wrappers.
+
+**How the pipeline hands its results (slice W6, built 2026-12-03; names PROVISIONAL; D-0974, D-0976, D-1007).** The pipeline writes ONE file in the form of a template's example-data file: the recipe it is for (`recipe_id`) and, per table, the data file (`path`, relative to the project root for now) with an optional `comment`. The deployment names that file in `pipeline_data`; the wrapper can name another file for one run with the environment variable `SPARMVET_PIPELINE_DATA`. When the app opens the recipe, it copies every listed file into a session with no question, records that the data was delivered by the pipeline (in the session and in every export), and reads nothing else: a recipe names no data file (W5, D-0967) and no file is found by its table name (D-0968). One listed file missing (or a table of the recipe not listed) and nothing is imported: the app names every reason. Where the file lives in a Galaxy job, and whether its paths may be absolute, is studied after the demo (D-0976). Reference: `docs/workflows/connector.qmd` (`pipeline_data`), example: `testing/deployments/pipeline_test.yaml`.
 
 **Result:** The scientist clicks "SPARMVET Visualizer" in their Galaxy history after a pipeline run, and the app opens pre-loaded with the correct data analysis recipe and their pipeline results — no manual configuration needed.
 
@@ -190,10 +190,13 @@ services:
 For a developer or a scientist running the app locally with admin privileges:
 
 **Option A — data analysis recipe fallback (developer):**
-No setup needed. The app uses `config/deployment/local/local.yaml` from the repository. This is the current development mode.
+No setup needed. The app uses `testing/deployments/local.yaml` from the repository. This is the current development mode.
 
 **Option B — app features:**
 Place a deployment at `~/.sparmvet/deployment.yaml` pointing at local data directories. The app picks it up automatically without touching the repository files.
+
+**Option C — the portable release (no installation, no admin rights):**
+A zip with its own Python, or a small zip started with `uv`, for people who only want to test the app on their own computer (Windows or Linux). Its deployment file is `sparmvet_settings.yaml` next to the start script: the folders are relative to the unzipped folder and the app keeps everything in it by default. How a tester uses it: [Try SPARMVET-VIZ on your own computer](portable_release.qmd). How it is built and published: [How to build and publish the portable release](release_howto.qmd).
 
 ---
 
@@ -210,18 +213,17 @@ This isolation means that a bug in one pipeline's data or data analysis recipe c
 
 ---
 
-# 5. The Four Data Locations
+# 5. The Three Data Locations
 
-Every deployment defines the same four locations. All paths are relative to `project_root`.
+Every deployment defines the same three locations. All paths are relative to `project_root`.
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|
-| `raw_data` | Raw input files (TSV, Excel, VCF) before ingestion | `inputs/` |
 | `data_analysis_recipes` | Pipeline YAML data analysis recipes and wrangling steps | `data_analysis_recipes/` |
-| `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs, imports) and writes nothing else | `sessions/` |
+| `user_data` | The user's place. The app builds ONE folder in it, `SPARMVET-VIZ_APP` (sessions, stored tables, logs) and writes nothing else. Every shipped deployment file uses `USER_DIRECTORY/` | `USER_DIRECTORY/` |
 | `gallery` | Pre-rendered gallery examples and YAML example clones | `gallery/` |
 
-`cache` and `user_data` are written by the app. The others are read-only from the app's perspective (the pipeline or admin populates them). Ensure filesystem permissions reflect this.
+`user_data` is written by the app (everything it stores, and every export). `data_analysis_recipes` is written when a recipe is uploaded or saved, so the folder must be writable (D-1098; the app stops at the start when it is not). `gallery` is read-only. A pipeline does not put its data in a folder of the deployment: it names its files in its `pipeline_data` file (section 3.1). The location `raw_data` of older deployment files is removed (D-1102): a file that still lists it is refused at the start with one plain line; delete the line. Ensure filesystem permissions reflect this.
 
 ---
 
@@ -250,7 +252,9 @@ These two settings are **orthogonal**: a `pipeline-static` app features can poin
 
 **Branding and operator locks** also belong to the deployment: `branding:` (a stylesheet layered over the default one, and a banner) and `app_features_override:` (flags that are set whatever the app features file says). **Folders** accept `~` and `${VAR}`.
 
-**Session import limits** (`session_import:`) are set in the deployment file: `session_import.max_zip_mb` is the largest session zip, as a file, that the Session Management panel accepts, and `session_import.max_unpacked_mb` is the largest total size of what is inside it once unpacked (a small zip can expand, so both are checked before anything is written). Both are numbers of megabytes above 0; a key that is absent uses the default (1 and 10; the numbers are provisional). A zip over a limit is refused with its size, the limit and the place where the limit is set. A wrong value stops the app at start with a message that names the key. A session zip whose session key already exists is never written over silently: the user chooses to replace it, keep both or cancel. A session zip of a recipe and main data that a stored session already has is refused (it is the same session): the user reuses the stored session, or deletes it in the Session Management panel and imports the zip again.
+**Session import limits** (`session_import:`) are set in the deployment file: `session_import.max_zip_mb` is the largest session zip, as a file, that the Session Management panel accepts, and `session_import.max_unpacked_mb` is the largest total size of what is inside it once unpacked (a small zip can expand, so both are checked before anything is written). Both are numbers of megabytes above 0; a key that is absent uses the default (500 and 2048; D-0972, D-0973; the key names are provisional). The same limits apply to the import of a bundle zip (Reproducibility import), and the Export warns, never blocks, when the zip it made is over `max_zip_mb`. A zip over a limit is refused with its size, the limit and the place where the limit is set. A wrong value stops the app at start with a message that names the key. A session zip whose session key already exists is never written over silently: the user chooses to replace it, keep both or cancel. A session zip of a recipe and main data that a stored session already has is refused (it is the same session): the user reuses the stored session, or deletes it in the Session Management panel and imports the zip again.
+
+**Session growth warning** (`session_growth:`, key names provisional) is set in the deployment file so that it fits the system the app runs on. The app warns that the stored sessions and data are growing; it never blocks or deletes. `session_growth.folder_notice_gb` and `session_growth.folder_strong_gb` are the sizes of the app folder, in gigabytes, above which a notice and a strong warning are shown (defaults 1 and 3); `session_growth.sessions_notice` and `session_growth.sessions_strong` are the numbers of stored sessions (defaults 5 and 10). Each key is optional. A value that is not a number above 0, a number of sessions that is not whole, an unknown key, or a strong limit below its notice limit stops the app at start with a message that names the key.
 
 **The sessions folder belongs to the app.** The `SPARMVET-VIZ_APP/sessions` folder holds one folder per session, written only by the app. A session folder that is touched, copied or renamed by hand stops working: it is shown as a refused session and its work has to be done again. Recipes may be copied by hand; sessions move between places only through the export and the import of the Session Management panel.
 
@@ -296,7 +300,7 @@ from blueprint_arch.data_analysis_recipe_navigator import (
 
 ```python
 # Trace a plot backward to its raw data sources
-lineage = build_plot_lineage("amr_heatmap", "config/data_analysis_recipes/pipelines/master.yaml")
+lineage = build_plot_lineage("amr_heatmap", "testing/recipes/master.yaml")
 for step in lineage:
     print(f"{step['rel']} ({step['role']}) → {step['schema_id']}")
 # Output:
@@ -310,7 +314,7 @@ for step in lineage:
 
 ```python
 # List all plot IDs in a specific analysis group
-plot_ids = get_plot_ids_in_group("AMR_Resistance", "config/data_analysis_recipes/pipelines/master.yaml")
+plot_ids = get_plot_ids_in_group("AMR_Resistance", "testing/recipes/master.yaml")
 for plot_id in plot_ids:
     print(plot_id)
 # Output:
@@ -323,4 +327,4 @@ The API is fully headless and carries no UI dependencies — suitable for automa
 
 ---
 
-> **Note for developers:** The `config/deployment/local/local.yaml` file is the developer fallback and is committed to the repository. It uses relative paths under `tmp/` and `assets/` that exist in the repo. Do not use it for production deployments.
+> **Note for developers:** The `testing/deployments/local.yaml` file is the developer fallback and is committed to the repository. It uses relative paths under `tmp/` and `assets/` that exist in the repo. Do not use it for production deployments.

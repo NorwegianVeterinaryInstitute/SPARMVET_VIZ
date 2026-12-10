@@ -30,7 +30,7 @@ from app.tests.tiny_recipe import tiny_recipe, write_tiny
 REPO = Path(__file__).resolve().parents[2]
 SERVER_ERRORS = ("Unhandled error", "Traceback", "ReactiveWarning")
 SELECTOR = "#data_analysis_recipe_id"
-PROMPT = "Choose a data analysis recipe"
+PROMPT = "Choose a data analysis template"
 
 
 def _free_port() -> int:
@@ -45,7 +45,7 @@ def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
-        "locations": {"raw_data": "assets/test_data/", "data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
+        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
         **extra,
     }
     path = tmp_path / "dep.yaml"
@@ -98,7 +98,7 @@ def _tables_built(user: Path) -> list[Path]:
 
 
 def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_nothing(page: Page, tmp_path):
-    dep, user = _deployment(tmp_path, "config/data_analysis_recipes/pipelines/")
+    dep, user = _deployment(tmp_path, "testing/recipes/")
     with _App(dep, tmp_path) as app:
         page.goto(app.url)
         _open_recipes_panel(page)
@@ -106,7 +106,7 @@ def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_not
         assert options[0] == ["", PROMPT], options                     # the empty choice with its prompt comes first
         assert page.evaluate(f"() => document.querySelector('{SELECTOR}').value") == ""
         expect(page.locator("#home_no_recipe_chosen")).to_be_visible(timeout=20_000)
-        expect(page.locator("#home_no_recipe_chosen")).to_contain_text("No data analysis recipe is chosen yet")
+        expect(page.locator("#home_no_recipe_chosen")).to_contain_text("No data analysis template is chosen yet")
         assert page.locator(".nav-link:has-text('Quality Control')").count() == 0   # no recipe content
         time.sleep(5)                                                  # long enough for an opening to start if one were going to
         assert _tables_built(user) == [], "nothing may be built or read before the user chooses"
@@ -119,7 +119,7 @@ def test_selector_visible_and_nothing_named_starts_with_no_recipe_and_builds_not
 
 
 def test_a_recipe_named_by_the_run_opens_first_and_the_empty_choice_is_still_in_the_selector(page: Page, tmp_path):
-    dep, user = _deployment(tmp_path, "config/data_analysis_recipes/pipelines/")
+    dep, user = _deployment(tmp_path, "testing/recipes/")
     with _App(dep, tmp_path, SPARMVET_DATA_ANALYSIS_RECIPE="1_test_data_ST22_dummy") as app:
         page.goto(app.url)
         _open_recipes_panel(page)
@@ -137,7 +137,7 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
     data = data_dir / "A.tsv"
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    write_tiny(recipes, tiny_recipe("late_data", data_path="./" + os.path.relpath(data, REPO)))
+    write_tiny(recipes, tiny_recipe("late_data"), data_path="./" + os.path.relpath(data, REPO))
     dep, user = _deployment(tmp_path, str(recipes) + "/")
     try:
         with _App(dep, tmp_path) as app:
@@ -147,11 +147,12 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
             page.select_option(SELECTOR, "late_data")
             waiting = page.locator("#home_recipe_waiting_data")
             expect(waiting).to_be_visible(timeout=30_000)
-            expect(waiting).to_contain_text("A.tsv")                                    # which file
-            expect(waiting).to_contain_text("is not there")
+            expect(waiting).to_contain_text("The table 'A'")                            # which table (W4b: a template reads only the session; it names no file place)
+            expect(waiting).to_contain_text("has no data file in this session yet")     # what is missing
+            expect(waiting).to_contain_text("Upload a file for each in the Data Import panel")   # the way out
             expect(waiting).not_to_contain_text("by itself")
             assert _tables_built(user) == []
-            shutil.copy(REPO / "assets" / "test_data" / "tiny" / "A.tsv", data)            # the data appears: no poll, nothing happens by itself
+            shutil.copy(REPO / "testing" / "data" / "tiny" / "A.tsv", data)            # the data appears: no poll, nothing happens by itself
             time.sleep(6)
             expect(page.locator("#home_recipe_waiting_data")).to_be_visible()
             assert _tables_built(user) == []
@@ -172,7 +173,7 @@ def test_a_wrong_file_is_reported_as_a_problem_of_the_file_and_the_recipe_stays_
     data.write_text("not_the_column\nx\n")
     recipes = tmp_path / "recipes"
     recipes.mkdir()
-    write_tiny(recipes, tiny_recipe("wrong_data", data_path="./" + os.path.relpath(data, REPO)))
+    write_tiny(recipes, tiny_recipe("wrong_data"), data_path="./" + os.path.relpath(data, REPO))
     dep, user = _deployment(tmp_path, str(recipes) + "/")
     try:
         with _App(dep, tmp_path) as app:

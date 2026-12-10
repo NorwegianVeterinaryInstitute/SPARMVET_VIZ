@@ -28,12 +28,14 @@ from shiny import reactive, render, ui
 
 import app.handlers.data_import_handlers as handlers
 from app.modules import data_import_session as dis
-from app.modules import data_store
+from app.modules import session_data  # noqa: F401 - the module of the copies (W4a)
+from app.modules.session_data import SHORT_HASH_LENGTH
 from app.modules import session_register as sr
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
-from app.modules.data_store import session_intake
+from app.modules.session_data import session_intake
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.listed_data import list_data
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 
 RECIPE = """id: tiny
@@ -86,7 +88,7 @@ T_OTHER = "sample_id\tcountry\ns7\tDK\ns8\tFI\n"
 T_THIRD = "sample_id\tcountry\ns9\tIS\n"
 U_OWN = "id\tvalue\nu1\t1.5\n"
 M_OWN = "sample_id\tspecies\ns1\tcat\ns2\tdog\n"
-M_NEW = "sample_id\tspecies\ns1\tcat\ns2\tdog\ns3\thorse\n"
+M_NEW = "sample_id\tspecies\ns1\tcat\ns2\thorse\n"      # S7: an update keeps the ids of the session (D-0986); it changes information only
 T_BAD = "sample_id\tcountry\ns1\tNO\textra\tfield\n"
 
 
@@ -108,9 +110,11 @@ class World:
         self.u.write_text(U_OWN)
         self.m.write_text(M_OWN)
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, m_path=self.m))
-        self.orch = DataOrchestrator(self.recipes, self.raw)
+        list_data(self.recipes / "tiny.yaml", base=self.data)      # W5 (D-0967): the files are listed in the example-data file
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
         self.manager = SessionManager(root / "user")
-        self.store = self.manager.store_root
+        self.store = self.manager.new_intake_dir()      # W4a: the intake folder of the view, where an Apply keeps its copies (the name `store` kept for the tests)
+        self.orch.intake_dir = self.store
         self.n = 0
 
     def own_files(self) -> dict:
@@ -132,7 +136,7 @@ class World:
     def open_session(self, prefer: str | None = None) -> dict:
         """What HOME's sync does: the register of the recipe on the data the view reads now (found or made)."""
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.manager.ensure_register("tiny", "a" * 64, self.files(), prefer=prefer, recipe_name="Tiny",
+            return self.manager.ensure_register("tiny", self.files(), prefer=prefer, recipe_name="Tiny",
                                                 intake=session_intake(self.orch.session_files("tiny")) or None)
 
     def impact(self, *candidates: Candidate, current="now"):
@@ -161,7 +165,7 @@ def test_other_main_data_asks_and_names_the_table_and_the_uploaded_file(world):
     assert "your own files are not changed" in text
 
 
-def test_a_metadata_only_upload_asks_nothing_s7_is_not_built(world):
+def test_a_metadata_only_upload_asks_nothing_it_is_an_update_of_the_same_session(world):
     impact = world.impact(world.upload("meta.tsv", M_NEW, "metadata_schema"))
     assert not impact.asks and impact.metadata_too and impact.changed == ()
 
@@ -236,13 +240,16 @@ class Panel:
         monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(
             get_default_data_analysis_recipe=lambda: "tiny", get_app_folder=lambda name: world.root / "user" / "SPARMVET-VIZ_APP" / name,
             set_cached_asset=lambda *a, **k: None))
+        self.usable = True      # what `view_data_status` says before the Apply: a recipe that waits for its files is not usable
+        monkeypatch.setattr(handlers, "view_data_status", lambda *a: SimpleNamespace(usable=self.usable))
+        self.run_version = reactive.Value(0)
         self.values = {"data_import_multi_upload": None, "data_import_apply": None, "data_import_new_session_yes": None}
         self.home_state = reactive.Value({"session_id": sid})
         self.trigger = reactive.Value(0)
         handlers.define_data_import_server(
             FakeInput(self.values), lambda fn: fn, SimpleNamespace(), orchestrator=world.orch, active_cfg=lambda: None,
             safe_input=lambda i, k, d: self.values.get(k, d), data_refresh_trigger=self.trigger, notification_log=reactive.Value([]),
-            home_state=self.home_state, session_manager=world.manager)
+            home_state=self.home_state, session_manager=world.manager, recipe_run_version=self.run_version)
 
     def run(self, name):
         with reactive.isolate(), contextlib.redirect_stdout(io.StringIO()):
@@ -306,7 +313,7 @@ def test_cancel_keeps_nothing_and_the_files_stay_chosen_for_another_try(world, m
     assert world.stored() == [] and _tree(world.manager.root) == sessions and world.orch.session_files("tiny") == {}
     panel.values["data_import_assign_0"] = "U"                    # the user changed the assignment before pressing yes: only the click's assignment is kept
     panel.yes()
-    assert any(p.name.startswith(hashlib.sha256(T_OTHER.encode()).hexdigest()) for p in world.stored())      # the asked files, as asked (T)
+    assert any(p.name.startswith(hashlib.sha256(T_OTHER.encode()).hexdigest()[:SHORT_HASH_LENGTH]) for p in world.stored())      # the asked files, as asked (T)
     assert set(world.orch.session_files("tiny")) == {"T"}
 
 
@@ -361,6 +368,29 @@ def test_a_metadata_only_upload_is_applied_at_once_as_before_with_no_dialog(worl
     panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
     panel.apply()
     assert panel.modals == [] and len(world.stored()) == 1 and any("1 file(s) imported and kept by the app" in t for t in panel.texts)
+
+
+def _run_version(panel) -> int:
+    with reactive.isolate():
+        return panel.run_version.get()
+
+
+def test_an_apply_on_a_usable_recipe_does_not_open_it_again(world, monkeypatch):
+    """A metadata update of an open recipe is not a new run: recipe_run_version stays (D-0715 keeps the view; the run is for a recipe that waited for its files)."""
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 0
+
+
+def test_an_apply_on_a_recipe_that_waited_for_its_files_opens_it(world, monkeypatch):
+    sid = _earlier_session_with_a_step(world)
+    panel = Panel(world, monkeypatch, sid)
+    panel.usable = False
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and _run_version(panel) == 1
 
 
 def test_main_data_equal_to_the_current_session_is_applied_at_once_with_no_dialog(world, monkeypatch):
@@ -419,3 +449,21 @@ def test_the_ui_gives_the_two_ways_out_and_the_yes_is_its_own_click(world, monke
     html = panel.modals[0]
     assert dis.CANCEL_LABEL in html and dis.CONFIRM_LABEL in html and "data_import_new_session_yes" in html and "priority" in html
     json.dumps(html)
+
+
+def test_the_dialog_reopens_only_the_session_of_the_template_content_the_view_runs(world):
+    """D-1062: two sessions on the same other data, one for each template content; the dialog names the one of the content the view runs (or none for a content that has no session)."""
+    from app.modules import session_register as sr
+    first = world.open_session()
+    out = _apply_directly(world, world.upload("T.tsv", T_OTHER, "T"))
+    assert out.ok
+    second = world.open_session(prefer=first["session_id"])
+
+    def other_content(reg):
+        reg["recipe_copy"] = {**(reg.get("recipe_copy") or {}), "content_sha256": "c" * 64}
+    sr.update_register(world.manager.root / second["session_id"], other_content)
+    world.orch.set_session_files("tiny", {})
+    verdicts = check_candidates(world.orch, "tiny", [world.upload("again.tsv", T_OTHER, "T")])
+    for content, expected in ((sr.copy_content_of(world.manager.read_register(second["session_id"])), second["session_id"]), ("d" * 64, None)):
+        impact = dis.import_impact(world.files(), verdicts, dis.hashes_of_uploads(verdicts), recipe_id="tiny", sessions_root=world.manager.root, content_sha256=content)
+        assert (impact.reopens or {}).get("session_id") == expected

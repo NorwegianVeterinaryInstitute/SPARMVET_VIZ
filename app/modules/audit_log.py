@@ -14,14 +14,16 @@ Pure of Shiny. The design page is `.claude/design/studies/scratch_records_2026-1
 - The human view (`render_view`) is made from the file at each export, never edited; it opens with what it was made from and the last hash, and says what the log can and cannot show.
 - The log goes with its session: deleting a session deletes its log, and the confirmation says so (`delete_notice`, D-0683).
 
-PROVISIONAL (the builder's words and choices; the owner reads them): every sentence of the view, the event names, the field names, the limits, that the time is the local time with its zone, that the file
+The time is the local time with its UTC offset (D-0928); `export_made` is written after the bundle is complete (D-0929).
+
+PROVISIONAL (the builder's words and choices; the owner reads them): every sentence of the view, the event names, the field names, the limits, that the file
 sits in `logs/audit_logs` (the design said "in the session folder"; D-0748 puts the logs in the app's logs folder, D-0683 says it goes with the session, which `delete_for_session` does).
 
 # @deps
 # provides: class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
 # consumes: app/modules/app_root.py (app_folder: the folder of the audit logs)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py, app/tests/test_audit_log.py
-# doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817)
+# doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817, D-0928, D-0929)
 # @end_deps
 """
 from __future__ import annotations
@@ -29,9 +31,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from app.modules import timestamps
 
 try:                                    # an advisory lock is how two sessions of one app add to one file safely; where the OS has none the add still goes (one writer at a time in practice)
     import fcntl
@@ -43,7 +46,9 @@ EVENT_ADDED = "step_added"
 EVENT_REMOVED = "step_removed"
 EVENT_RESTORED = "session_restored"
 EVENT_EXPORT = "export_made"
-EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT)   # the closed list: nothing else is ever written (D-0679)
+EVENT_METADATA = "metadata_changed"         # S7, D-1017: the metadata the session reads changed: which version, why, the tables built again
+EVENT_REAPPLIED = "steps_reapplied"         # S7, D-1019: after a metadata change the steps were applied again: re-measured, set aside or back
+EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT, EVENT_METADATA, EVENT_REAPPLIED)   # the closed list: nothing else is ever written (D-0679; widened by D-1017, D-1019)
 
 LOG_SUFFIX = ".audit_log.jsonl"
 NOT_RECORDED = "not recorded"
@@ -81,7 +86,7 @@ def delete_notice(session_id: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return timestamps.now_iso()
 
 
 def _canonical(record: Mapping[str, Any]) -> str:
@@ -201,6 +206,8 @@ def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: 
         "reaches": [{"node": r.get("node"), "words": r.get("words"), "kind": r.get("kind"), "state": r.get("state")} for r in reaches],
         "warnings": [{"name": w.get("name", ""), "text": w.get("text", "")} for w in warnings],
     }
+    if str(node.get("place_note") or "").strip():
+        fields["place_note"] = str(node["place_note"]).strip()          # the optional note of this place (D-0782 point 1); the reason above is the decision's
     if node.get("node_type") == "drop_column":
         fields["columns_dropped"] = [params.get("column")]
     else:
@@ -264,7 +271,11 @@ def _ids_text(removed: Optional[Mapping[str, Any]], seq: Any) -> str:
     return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {shown}{more}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
 
 
-def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0) -> str:
+BUNDLE_NOTE = ("This copy ends before the export it belongs to: an export is written into the log of the session only after the bundle is complete (an export that fails is never "
+               "recorded as made). The log of the session then holds an EXPORT MADE record that names the last record hash below.")   # PROVISIONAL words
+
+
+def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0, note: str = "") -> str:
     """The human view of a log: what it was made from, a summary, the steps with their state, then the events in order; every field of every record is shown; the words in capitals are fixed so that a text
     search finds every event of a kind. With no step it opens with `NO_STEP_TEXT`. Pure: the text depends only on the records."""
     last = records[-1]["hash"] if records else ""
@@ -278,6 +289,8 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
              f"Made from {name} ({len(records)} records). Do not edit: it is made again from the file. Last record hash: {last or 'none'}"]
     if id_log_line:
         lines.append(id_log_line)
+    if note:
+        lines.append(note)
     lines += ["", "SUMMARY"]
     if unrecorded:
         lines += [f"  {unrecorded} applied audit step(s) have NO RECORD in this log (made before the log existed, or the log could not be written). They are in audit_steps / audit_steps.yaml and in the audit recipe."]
@@ -302,6 +315,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         elif r["event"] == EVENT_ADDED:
             lines += [f"{stamp}  STEP ADDED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      What:   {r.get('what')}", f"      Why:    {r.get('reason')}",
+                      *([f"      Note:   {r.get('place_note')}  (for this place only)"] if r.get("place_note") else []),
                       f"      Place:  {r.get('place_words')}  (place {r.get('place_number', ['?', '?'])[0]} of {r.get('place_number', ['?', '?'])[1]} of this decision)",
                       f"      Rows:   {r.get('rows_before')} -> {r.get('rows_after')}   Columns: {r.get('columns_before')} -> {r.get('columns_after')}",
                       f"      Marked: {str(r.get('marked')).upper()} at {r.get('marked_at')}"]
@@ -319,7 +333,18 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                       f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(r.get('still_written_at') or []) or 'no other place'}"]
         elif r["event"] == EVENT_RESTORED:
             lines.append(f"{stamp}  SESSION RESTORED  {r.get('steps_in_force')} steps in force")
+        elif r["event"] == EVENT_METADATA:
+            lines += [f"{stamp}  METADATA CHANGED  {r.get('from') or 'none'} -> {r.get('to')}  sha256 {r.get('new_sha256')}",
+                      f"      Why:    {r.get('why')}", f"      Tables built again: {', '.join(r.get('tables_rebuilt') or []) or 'none'}"]
+        elif r["event"] == EVENT_REAPPLIED:
+            lines.append(f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
+            for x in r.get("step_results") or []:
+                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)"}.get(x.get("state"), "applied")
+                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
+                before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
+                lines.append(f"      {str(x.get('id'))[:8]} at {x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
         elif r["event"] == EVENT_EXPORT:
-            lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}")
+            ended = f"  the bundle's copy of this log ends on hash {r.get('bundle_log_last_hash')}" if r.get("bundle_log_last_hash") else ""
+            lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}{ended}")
     lines += ["", LIMITS_TEXT]
     return "\n".join(lines) + "\n"

@@ -5,7 +5,7 @@
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
-# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths)
+# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -13,7 +13,7 @@
 from pathlib import Path
 from shiny import ui
 from app.src.bootloader import bootloader
-from app.modules import frame_widths
+from app.modules import frame_widths, home_return
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
 # 1. System Aesthetics (ADR-027, ADR-030)
@@ -74,6 +74,19 @@ def _resolve_logo_src(logo_url: str) -> str:
     b64 = base64.b64encode(p.read_bytes()).decode()
     return f"data:{mime};base64,{b64}"
 
+NO_ICON = "data:,"      # an empty icon: the browser asks for no /favicon.ico, so nothing answers 404
+
+
+PAGE_TITLE = "SPARMVET-VIZ"      # the title of the browser tab: the name of the app (D-1116), in every deployment
+
+
+def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
+    """What the page's <link rel="icon"> points to: the tab icon of the deployment (branding.tab_icon, D-1113), else the logo of the deployment banner (branding.banner.logo_url), both already
+    resolved to an <img src> value, else an empty icon. Without this line every browser asks the server for /favicon.ico, which the app does not have (a 404 in the console of every page). The app has no logo of its own:
+    the tab shows the icon or the logo of the deployment, or none."""
+    return tab_icon_src or logo_src or NO_ICON
+
+
 def export_ready_script_tags() -> list:
     """The script of the Export button, only where the Export panel can exist (ADR-071 rule 2: positive inclusion).
 
@@ -105,6 +118,8 @@ def gallery_script_tags() -> list:
 
 app_ui = ui.page_fillable(
     ui.head_content(
+        ui.tags.link(rel="icon", href=favicon_href(_resolve_logo_src(bootloader.get_ui_banner().get("logo_url", "") if bootloader.get_ui_banner() else ""),
+                                                   _resolve_logo_src(bootloader.get_tab_icon()))),
         ui.tags.style(_base_css),
         *([ui.tags.style(_app_features_extra_css)] if _app_features_extra_css else []),
         # Vendored locally — air-gap / restricted-network safe (DEPLOY-CDN-1).
@@ -128,6 +143,9 @@ app_ui = ui.page_fillable(
         # the line "Counting the rows each place loses..." at the click on Try (FLOW-1): the server cannot show a line while it works
         ui.tags.script(src=_versioned("/trial_counting.js")),
         ui.tags.script(src=_versioned("/step_bar.js")),
+        # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
+        ui.tags.script(home_return.data_script(frame_widths.HOME)),
+        ui.tags.script(src=_versioned("/return_state.js")),
         # [ADR-039] Cytoscape.js Tube-Map Integration (replaces Mermaid + svg-pan-zoom)
         # Cytoscape core + dagre layout plugin for ranked-LR hierarchical DAG.
         ui.tags.script(src=_versioned("/vendor/cytoscape.min.js")),
@@ -396,7 +414,12 @@ window.cyFit     = cyFit;
         (
             ui.div(
                 # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
+                ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
                 ui.output_ui("id_warning_ui"),
+                ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
+                ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
+                ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+                ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                 ui.output_ui("dynamic_tabs"),
                 class_="central-theater p-0 bg-transparent h-100",
@@ -416,7 +439,12 @@ window.cyFit     = cyFit;
                 ),
                 # 2. Central Theater (Center)
                 ui.div(
+                    ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
                     ui.output_ui("id_warning_ui"),
+                    ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
+                    ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
+                    ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+                    ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                     ui.output_ui("dynamic_tabs"),
                     class_="central-theater p-0 bg-transparent h-100"
@@ -430,5 +458,6 @@ window.cyFit     = cyFit;
         fillable=True,
         border=False
     ),
+    title=PAGE_TITLE,
     fillable=True
 )

@@ -1,0 +1,5 @@
+The name and the logo of the Norwegian Veterinary Institute
+
+The name and the logo of the Norwegian Veterinary Institute belong to the Norwegian Veterinary Institute. They are not licensed under the Apache License 2.0
+or under any other licence. The files that show them (testing/branding/logo-no.svg, release/tab_icon.svg) are included only to show what the app can look
+like in this demonstration. They may not be used for any other purpose. Anyone who deploys or reuses the app must remove them or replace them with their own.

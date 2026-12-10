@@ -183,8 +183,6 @@ URL for each: `http://127.0.0.1:<port>/`.
 -  **Another round in my: "fail and improve until you succed!**"  
  
 
-![Bad but it works](./code_sparrow.png)
-
 This is the worse problem - there are other limits (can look at the end of the pdf)
 
 **The report on this overhead (to open in the browser):** `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/_SPARMVET_VIZ_BASELINE/discussion/report/report.html` (finished 2026-12-06). If it changes, render it again: `/home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/_SPARMVET_VIZ_BASELINE/discussion/report/render.sh`.

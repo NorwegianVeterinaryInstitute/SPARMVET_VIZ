@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import http.server
+import re
 import socket
 import subprocess
 import sys
@@ -190,22 +191,22 @@ def test_the_python_way_downloads_through_the_proxy_of_the_machine(tmp_path, mon
         direct.close()
 
 
-# ------------------------------------------------------------------ the second source
+# ------------------------------------------------------------------ one source for every file (D-1127)
 
-def _pin_for(data: bytes, mirror="q.tgz"):
-    return {"version": "1", "url": "https://first.example/{file}", "linux": {"file": "q.tgz", "sha256": hashlib.sha256(data).hexdigest(), **({"mirror": mirror} if mirror else {})}}
-
-
-def test_the_second_source_is_the_release_of_our_own_repository_named_in_one_place():
-    mirror = quarto.load_mirror(ROOT / "release" / "mirror.toml")
-    assert mirror["repository"] == "evezeyl/SPARMVET_VIZ" and mirror["tag"].startswith("deps-")
-    assert quarto.mirror_url("q.tgz", mirror) == f"https://github.com/evezeyl/SPARMVET_VIZ/releases/download/{mirror['tag']}/q.tgz"
-    pins = [p.read_text(encoding="utf-8") for p in (ROOT / "release").glob("*.toml")]
-    assert sum("deps-" in text and "releases/download" in text for text in pins) == 1, "the tag is written in release/mirror.toml and in no other pin"
-    assert quarto.mirror_url("q.tgz", {}) is None
+def _pin_for(data: bytes):
+    return {"version": "1", "url": "https://first.example/{file}", "linux": {"file": "q.tgz", "sha256": hashlib.sha256(data).hexdigest()}}
 
 
-def test_every_file_of_the_pins_has_a_second_source_with_its_own_name():
+def test_no_pin_names_a_second_source_and_no_mirror_file_exists():
+    assert not (ROOT / "release" / "mirror.toml").exists() and not (ROOT / "assets" / "scripts" / "upload_dependency_mirror.py").exists()
+    for path in sorted((ROOT / "release").glob("*.toml")):
+        assert not re.search(r"^\s*mirror\s*=", path.read_text(encoding="utf-8"), re.M), path.name
+        assert "releases/download/deps-" not in path.read_text(encoding="utf-8"), path.name
+    for name in ("quarto", "tinytex", "chromium"):
+        assert "mirror" not in (ROOT / "release" / f"{name}_install.py").read_text(encoding="utf-8").lower().replace("mirrors.ctan", "")
+
+
+def test_every_file_of_the_pins_has_exactly_one_source_at_its_original_site():
     pins = {name: quarto.load_pin(ROOT / "release" / f"{name}.toml") for name in ("quarto", "tinytex", "chromium")}
     rows = []
     for platform in ("linux", "windows"):
@@ -213,57 +214,29 @@ def test_every_file_of_the_pins_has_a_second_source_with_its_own_name():
         rows.append(tex.archive_for(pins["tinytex"], platform))
         rows.append(chromium.archive_for(pins["chromium"], platform))
     rows += tex.extra_packages(pins["tinytex"])
-    libs = pins["chromium"]["libs"]
-    rows += [{"sources": quarto.sources_of(libs["base"].rstrip("/") + "/" + p["file"], p.get("mirror")), "name": p["name"]} for p in libs["package"]]
-    assert len(rows) >= 4 * 2 + 11 + 20
+    assert len(rows) >= 3 * 2 + 11
     for row in rows:
-        assert len(row["sources"]) == 2 and row["sources"][0] != row["sources"][1] and row["sources"][1].startswith("https://github.com/evezeyl/SPARMVET_VIZ/releases/download/"), row
-    assets = [row["sources"][1] for row in rows]
-    assert len(set(assets)) == len(assets), "two files must not have the same name in the release"
+        assert "sources" not in row and row["url"].startswith("https://") and "SPARMVET_VIZ" not in row["url"], row
 
 
-def test_the_first_source_that_cannot_be_reached_gives_way_to_our_release_and_the_file_is_checked(tmp_path):
-    data = b"the archive"
-    asked = []
-
-    def download(url, target):
-        asked.append(url)
-        if "first.example" in url:
-            raise OSError("timed out")
-        target.write_bytes(data)
-
-    path = quarto.fetch_archive(_pin_for(data), "linux", tmp_path, download)
-    assert path.read_bytes() == data and asked[0] == "https://first.example/q.tgz" and "github.com/evezeyl/SPARMVET_VIZ" in asked[1] and len(asked) == 2
-
-
-def test_a_wrong_file_from_the_first_source_is_not_accepted_and_the_second_is_tried(tmp_path):
-    data = b"the right archive"
-
-    def download(url, target):
-        target.write_bytes(b"a proxy page" if "first.example" in url else data)
-
-    assert quarto.fetch_archive(_pin_for(data), "linux", tmp_path, download).read_bytes() == data
-
-
-def test_a_file_from_our_release_is_accepted_only_when_its_hash_matches(tmp_path):
-    def download(url, target):
-        target.write_bytes(b"not the pinned file")
-
+def test_a_wrong_file_from_the_source_is_not_accepted_and_nothing_is_kept(tmp_path):
     with pytest.raises(quarto.QuartoError) as raised:
-        quarto.fetch_archive(_pin_for(b"the pinned file"), "linux", tmp_path, download)
+        quarto.fetch_archive(_pin_for(b"the pinned file"), "linux", tmp_path, lambda url, target: target.write_bytes(b"a proxy page"))
     assert "does not match the SHA-256" in str(raised.value) and list(tmp_path.iterdir()) == [], "nothing wrong is kept"
 
 
-def test_when_every_source_fails_one_plain_message_names_the_file_the_addresses_and_the_ways_out(tmp_path):
+def test_when_the_source_fails_one_plain_message_names_the_file_the_address_and_the_ways_out(tmp_path):
     def download(url, target):
         raise OSError("timed out")
 
     with pytest.raises(quarto.QuartoError) as raised:
         quarto.fetch_archive(_pin_for(b"x"), "linux", tmp_path / "cache", download)
     text = str(raised.value)
-    assert "q.tgz" in text and "https://first.example/q.tgz" in text and "github.com/evezeyl/SPARMVET_VIZ/releases/download/" in text and "timed out" in text
+    assert "q.tgz" in text and "https://first.example/q.tgz" in text and "timed out" in text and "original site" in text
     assert str(tmp_path / "cache") in text and "exactly this name" in text, "where to put the file by hand"
-    assert "full zip" in text and "quarto.toml" in text
+    assert "later" in text and "full zip" in text and "your system" in text and "quarto.toml" in text
+    for word in ("second", "GitHub release", "SPARMVET_VIZ/releases", "mirror.toml", "another place"):
+        assert word not in text, word
 
 
 def test_a_file_put_by_hand_in_the_folder_is_used_when_its_hash_matches(tmp_path):
@@ -282,40 +255,27 @@ def test_a_damaged_file_in_the_folder_is_fetched_again(tmp_path):
     assert quarto.fetch_archive(_pin_for(data), "linux", tmp_path, lambda url, target: target.write_bytes(data)).read_bytes() == data
 
 
-def test_a_pin_without_a_mirror_name_has_one_source_and_still_works(tmp_path):
-    data = b"only one"
-    asked = []
-    quarto.fetch_archive(_pin_for(data, mirror=None), "linux", tmp_path, lambda url, target: (asked.append(url), target.write_bytes(data)))
-    assert asked == ["https://first.example/q.tgz"]
-
-
-def test_the_browser_the_tex_packages_and_the_libraries_use_the_same_two_sources(tmp_path):
-    """TinyTeX extra package and a Chromium library package: the second source is used when the first fails, and the hash decides."""
+def test_the_tex_package_and_the_library_package_are_fetched_from_their_one_address(tmp_path):
     data = b"a tex package"
-    package = {"name": "caption", "revision": 1, "sha512": hashlib.sha512(data).hexdigest(), "license": "x", "url": "https://ctan.example/caption.tar.xz",
-               "sources": ["https://ctan.example/caption.tar.xz", "https://github.com/evezeyl/SPARMVET_VIZ/releases/download/deps-x/caption-1.tar.xz"]}
+    package = {"name": "caption", "revision": 1, "sha512": hashlib.sha512(data).hexdigest(), "license": "x", "url": "https://ctan.example/caption.tar.xz"}
     asked = []
 
     def download(url, target):
         asked.append(url)
-        if "ctan" in url:
-            raise OSError("connection refused")
         target.write_bytes(data)
 
-    assert tex.fetch_extra(package, tmp_path, download).read_bytes() == data and len(asked) == 2
+    assert tex.fetch_extra(package, tmp_path, download).read_bytes() == data and asked == ["https://ctan.example/caption.tar.xz"]
     deb_data = b"a deb"
-    libs = {"base": "http://archive.example/ubuntu/", "package": [{"name": "libx", "file": "pool/x/libx_1_amd64.deb", "mirror": "libx_1_amd64.deb", "sha256": hashlib.sha256(deb_data).hexdigest(), "take": ["libx.so"]}]}
+    libs = {"base": "http://archive.example/ubuntu/", "package": [{"name": "libx", "file": "pool/x/libx_1_amd64.deb", "sha256": hashlib.sha256(deb_data).hexdigest(), "take": ["libx.so"]}]}
     asked.clear()
 
     def download_deb(url, target):
         asked.append(url)
-        if "archive.example" in url:
-            raise OSError("timed out")
         target.write_bytes(deb_data)
 
     with pytest.raises(chromium.ChromiumError, match="is not a .deb file"):         # the package is not a real .deb: the fetch worked, the unpack is what stops
         chromium.install_libs(tmp_path / "root", libs, tmp_path / "cache", download_deb)
-    assert len(asked) == 2 and "archive.example" in asked[0]
+    assert asked == ["http://archive.example/ubuntu/pool/x/libx_1_amd64.deb"]
 
 
 # ------------------------------------------------------------------ no keyboard input, a time limit, in every step
@@ -349,25 +309,8 @@ def test_every_program_the_install_modules_start_has_a_time_limit_and_no_keyboar
         assert {"timeout", "stdin"} <= keywords, f"{module}:{node.lineno} starts a program with no time limit or with the keyboard open"
 
 
-# ------------------------------------------------------------------ the script that fills the second source (nothing is published by the tests)
-
-def test_the_upload_script_lists_every_pinned_file_once_with_its_check_and_publishes_nothing_by_itself():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("upload_dependency_mirror", ROOT / "assets" / "scripts" / "upload_dependency_mirror.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    rows = module.wanted_files()
-    names = [name for name, _, _ in rows]
-    assert len(names) == len(set(names)) >= 4 * 2 + 11 + 20
-    assert "quarto-1.8.27-linux-amd64.tar.gz" in names and "caption-79618.tar.xz" in names and any(n.endswith("_amd64.deb") for n in names)
-    for name, url, check in rows:
-        assert url.startswith(("https://", "http://")) and callable(check), name
-    source = (ROOT / "assets" / "scripts" / "upload_dependency_mirror.py").read_text(encoding="utf-8")
-    assert source.index("if not args.publish:") < source.index("subprocess.run(upload"), "the upload is run only after the check of --publish"
-
-
-def test_one_deadline_per_file_is_shared_by_every_method_and_source(tmp_path, monkeypatch):
-    """D-1119: the limit does not restart per method or per source; a step that would start after it is not started and the message says the time ran out."""
+def test_one_deadline_per_file_is_shared_by_every_method(tmp_path, monkeypatch):
+    """D-1119: the limit does not restart per method; a method that would start after it is not started and the message says the time ran out."""
     clock = [1000.0]
     monkeypatch.setattr(quarto.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(quarto, "TOTAL_TIMEOUT", 100)
@@ -379,24 +322,7 @@ def test_one_deadline_per_file_is_shared_by_every_method_and_source(tmp_path, mo
         raise OSError("dead")
 
     with pytest.raises(quarto.QuartoError) as caught:
-        quarto.fetch_verified(["https://a.invalid/x", "https://b.invalid/x"], tmp_path / "x.bin", lambda p: None, quarto.QuartoError, "X",
+        quarto.fetch_verified("https://a.invalid/x", tmp_path / "x.bin", lambda p: None, quarto.QuartoError, "X",
                               lambda url, part: quarto._http_get_to(url, part, methods=[slow_fail, slow_fail, slow_fail]))
     assert seen == [100, 40], "each step gets what is left, not a fresh limit"
     assert "time limit" in str(caught.value) and "ran out" in str(caught.value) and quarto._DEADLINE.get() is None
-
-
-def test_every_mirror_name_holds_only_characters_github_keeps_in_asset_names():
-    """GitHub renames special characters in asset names (docs.github.com/en/rest/releases/assets; seen: '~' became '.'), so the second source would 404."""
-    import re
-    names = []
-    for path in sorted((ROOT / "release").glob("*.toml")):
-        names += re.findall(r'^\s*mirror\s*=\s*"([^"]*)"', path.read_text(encoding="utf-8"), re.M)
-    assert len(names) >= 40
-    bad = [n for n in names if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9_-]", n)]
-    assert not bad, bad
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("upload_dependency_mirror", ROOT / "assets" / "scripts" / "upload_dependency_mirror.py")
-    up = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(up)
-    with pytest.raises(SystemExit, match="rename"):
-        up.refuse_unsafe_names(["a~b.deb"])

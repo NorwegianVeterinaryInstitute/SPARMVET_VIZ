@@ -1,0 +1,6 @@
+Licence texts and notice files of third-party components (release/third_party/texts/)
+
+The files in release/third_party/texts/ are the licence texts, notice files and copyright files of components that this project does not own, kept unchanged
+as their projects publish them (the address of each is in release/third_party/components.toml). They are not licensed by the Norwegian Veterinary Institute and
+the Apache License 2.0 of this project does not apply to them. Each file states the licence, and the terms, of the component it belongs to; those terms are the ones
+that apply to the file. Some of them (for example the texts of the GNU licences) may be copied verbatim but not changed, as the text itself says.

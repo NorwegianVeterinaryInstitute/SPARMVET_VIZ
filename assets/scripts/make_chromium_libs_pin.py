@@ -85,7 +85,7 @@ def render(data: dict) -> str:
              'glibc_minimum = "2.35"',
              'folder = "lib"', ""]
     for package in data["packages"]:
-        lines += ["[[libs.package]]", f'name = "{package["name"]}"', f'version = "{package["version"]}"', f'file = "{package["file"]}"', f'mirror = "{Path(package["file"]).name}"', f'sha256 = "{package["sha256"]}"',
+        lines += ["[[libs.package]]", f'name = "{package["name"]}"', f'version = "{package["version"]}"', f'file = "{package["file"]}"', f'sha256 = "{package["sha256"]}"',
                   "take = [" + ", ".join(f'"{n}"' for n in package["take"]) + "]", ""]
     return "\n".join(lines)
 

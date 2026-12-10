@@ -16,7 +16,7 @@ deployment_type: filesystem
 default_app_features: "release"
 
 # The recipes the app offers.
-# The image of the browser tab: the emblem of the institute (made from its logo, release/tab_icon.svg).
+# The image of the browser tab: the emblem of the institute (made from its logo, release/tab_icon.svg). The institute's logo is for this demonstration only: replace it in a deployment of your own (NOTICE).
 branding:
   tab_icon: "branding/tab_icon.svg"
 

@@ -19,14 +19,12 @@ texlive_source = "https://ctan.uib.no/systems/texlive/Source/texlive-20260301-so
 
 [linux]
 file = "TinyTeX-1-linux-x86_64-v2026.12.04.tar.xz"
-mirror = "TinyTeX-1-linux-x86_64-v2026.12.04.tar.xz"
 sha256 = "13d4d59352f1a16c93bc982ac5c6d23f4b6b8f3c9b3f6399d7a75f28c0ead03f"
 top = ".TinyTeX"
 bin = "x86_64-linux"
 
 [windows]
 file = "TinyTeX-1-windows-v2026.12.04.exe"
-mirror = "TinyTeX-1-windows-v2026.12.04.exe"
 sha256 = "2b2293bfbdf03557b5a680f32a6aaee7f35ec9653a776c4e215522b83155e8c0"
 top = "TinyTeX"
 bin = "windows"
@@ -37,7 +35,6 @@ repository = "https://mirrors.ctan.org/systems/texlive/tlnet/archive/{name}.tar.
 [[packages.extra]]
 name = "caption"
 revision = 79618
-mirror = "caption-79618.tar.xz"
 version = ""
 license = "lppl1.3"
 sha512 = "1d6fc7c2ca079fdeb6c6680d1cd7da86877fc4d4bfbca269fc4ebd58718e210856d52b17bc7599e6c3fb181c41ae8e45302ba86fe056f6c83fdfb513227041fe"
@@ -45,7 +42,6 @@ sha512 = "1d6fc7c2ca079fdeb6c6680d1cd7da86877fc4d4bfbca269fc4ebd58718e210856d52b
 [[packages.extra]]
 name = "footnotehyper"
 revision = 81104
-mirror = "footnotehyper-81104.tar.xz"
 version = "2.0"
 license = "lppl1.3c"
 sha512 = "5cfc7af14f31dec6ed05cf0388c56e1d20d40bb16854833bb9acd13e79ecfd8d5b26a92b22516448b97c7b3f805ca82edea101c8095e0f374bd1ec2dd34fb878"
@@ -53,7 +49,6 @@ sha512 = "5cfc7af14f31dec6ed05cf0388c56e1d20d40bb16854833bb9acd13e79ecfd8d5b26a9
 [[packages.extra]]
 name = "lua-ul"
 revision = 77682
-mirror = "lua-ul-77682.tar.xz"
 version = "0.2.1"
 license = "lppl1.3c"
 sha512 = "432d040555fcbf6bac2e438e685111af85fc37a47bd302867e006e478862419cd2c59e88f2897e3f1ed1cd82c0b4e631431d7af3c02be47abbb187ec3fbaca6c"
@@ -61,7 +56,6 @@ sha512 = "432d040555fcbf6bac2e438e685111af85fc37a47bd302867e006e478862419cd2c59e
 [[packages.extra]]
 name = "luacolor"
 revision = 80109
-mirror = "luacolor-80109.tar.xz"
 version = "1.19"
 license = "lppl1.3"
 sha512 = "305d6724efe94f0af333e384ea87dab667437b728e8c2185b71faa265c27c8c6f4e9501653c6ec1ceabe3d965556188543be6df3d64eb779d29d90a9419a1b14"
@@ -69,7 +63,6 @@ sha512 = "305d6724efe94f0af333e384ea87dab667437b728e8c2185b71faa265c27c8c6f4e950
 [[packages.extra]]
 name = "microtype"
 revision = 78228
-mirror = "microtype-78228.tar.xz"
 version = "3.2d"
 license = "lppl1.3c"
 sha512 = "ef69aab2e7cca9492a4e245f28428689140a627a44241b6ce0eaa9ba961856c32a81165c10cd6b8c3f7b00a8a173a1b15dc7b04a3f0996ba6c875b0707577c4a"
@@ -77,7 +70,6 @@ sha512 = "ef69aab2e7cca9492a4e245f28428689140a627a44241b6ce0eaa9ba961856c32a8116
 [[packages.extra]]
 name = "multirow"
 revision = 77682
-mirror = "multirow-77682.tar.xz"
 version = "2.9"
 license = "lppl1.3"
 sha512 = "8997335f17c8820bac7daa385166c7c5dad5b7cb6107c5962bbe2b3dd42a3f0851f64ad664d538207222361dc33718d8c367198e5a0d10efa9478fc9fef19332"
@@ -85,7 +77,6 @@ sha512 = "8997335f17c8820bac7daa385166c7c5dad5b7cb6107c5962bbe2b3dd42a3f0851f64a
 [[packages.extra]]
 name = "parskip"
 revision = 77682
-mirror = "parskip-77682.tar.xz"
 version = "2.0h"
 license = "lppl1.3c"
 sha512 = "535db462dffa6bae42ff8934502ee3c3ad662c54dc7b25d96b13302d61a24b0bc9e2783c7654e2cb6ccf83f7cd26ab440b45c2d1cc2a0d8f7a709b48ed278b87"
@@ -93,7 +84,6 @@ sha512 = "535db462dffa6bae42ff8934502ee3c3ad662c54dc7b25d96b13302d61a24b0bc9e278
 [[packages.extra]]
 name = "setspace"
 revision = 77682
-mirror = "setspace-77682.tar.xz"
 version = "6.7b"
 license = "lppl1.3"
 sha512 = "84ebbfe27f1eb70f76eba8397cd235868ea8a23d692e4b817bf81740e70f9cf273022ed763f2a23bc8a01b4de20c066d86880767426b63da7687cb005e7d456f"
@@ -101,7 +91,6 @@ sha512 = "84ebbfe27f1eb70f76eba8397cd235868ea8a23d692e4b817bf81740e70f9cf273022e
 [[packages.extra]]
 name = "soul"
 revision = 79461
-mirror = "soul-79461.tar.xz"
 version = "3.2"
 license = "lppl1.3"
 sha512 = "0aea0aeba256d2a20a15c84e6e00b52fea973272f3bea0f9ca064d62c538f7306d8940454be80749b8dfec9e730183f39f611d090fcd8439ae3370bb61176c84"
@@ -109,7 +98,6 @@ sha512 = "0aea0aeba256d2a20a15c84e6e00b52fea973272f3bea0f9ca064d62c538f7306d8940
 [[packages.extra]]
 name = "upquote"
 revision = 77682
-mirror = "upquote-77682.tar.xz"
 version = "1.3"
 license = "lppl1.2"
 sha512 = "61b68a05012a7f32a8452cb658b29f54d7322d1046118a9f42e8aa9ea6e3cff49f1a72cb2305ee9467bfaf859aabc7838e4799a83705a78717b83a8a2bc13fa4"
@@ -117,7 +105,6 @@ sha512 = "61b68a05012a7f32a8452cb658b29f54d7322d1046118a9f42e8aa9ea6e3cff49f1a72
 [[packages.extra]]
 name = "xurl"
 revision = 77682
-mirror = "xurl-77682.tar.xz"
 version = "0.10"
 license = "lppl1.3"
 sha512 = "b2e3dc0671924515fe44fc3f5e370e7c6df0485e00578dfe997ed12d916a4541578b015e9dfb5b60d4f2ba17c4216d5a956ba0c9c7edb8bba71969a353c630e0"
